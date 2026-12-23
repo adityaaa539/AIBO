@@ -40,6 +40,9 @@ You need no accounts and no API keys.
 
 Use a short folder path such as `C:\dev\AIBO`. Long Windows paths can break the native build.
 
+If you were given an APK file, you can skip all of this: open the file on the phone and allow the
+installation. It needs a 64-bit ARM phone, which nearly all current phones are.
+
 The release version runs without the laptop, so use it outdoors. `npm run android` installs a
 development version that loads its code from the laptop and does not work away from it.
 
@@ -104,7 +107,8 @@ place that picks the implementations.
 | Foreground service (location) | Keeps recording while the screen is off. |
 | Notifications | Shows that recording is on. Recording also works if you refuse. |
 | Read steps (Health Connect) | Steps during a walk. Nothing else is read or written. |
-| Internet | Map tiles. |
+| Internet, network state, Wi-Fi state | Map tiles. |
+| Vibrate | Added by the Expo template. AIBO does not use it. |
 
 ## Known limits
 
