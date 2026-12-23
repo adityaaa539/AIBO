@@ -32,7 +32,7 @@ export function MapView({ lines, view }: Props) {
         onDidFinishLoadingMap={() => setFailed(false)}
       >
         {view === 'follow-user' ? (
-          <Camera initialViewState={{ zoom: 16 }} zoom={16} trackUserLocation="default" />
+          <Camera initialViewState={{ zoom: 16 }} trackUserLocation="default" />
         ) : (
           bounds && (
             <Camera
