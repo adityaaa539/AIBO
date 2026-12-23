@@ -2,14 +2,14 @@
   "expo": {
     "name": "AIBO",
     "slug": "aibo",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "scheme": "aibo",
     "userInterfaceStyle": "automatic",
     "platforms": ["android", "ios"],
     "ios": { "bundleIdentifier": "com.adityaaa539.aibo" },
     "android": {
-      "versionCode": 2,
+      "versionCode": 3,
       "package": "com.adityaaa539.aibo",
       "allowBackup": false,
       "permissions": ["android.permission.health.READ_STEPS"],
