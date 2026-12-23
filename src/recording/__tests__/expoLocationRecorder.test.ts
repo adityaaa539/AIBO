@@ -1,0 +1,57 @@
+import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
+import { PermissionsAndroid } from 'react-native';
+
+import type { GeoPoint } from '@/domain/types';
+
+import { expoLocationRecorder, handleRecordedPoints } from '../expoLocationRecorder';
+
+jest.mock('expo-location', () => ({
+  Accuracy: { BestForNavigation: 6 },
+  ActivityType: { Fitness: 3 },
+  requestForegroundPermissionsAsync: jest.fn(),
+  hasServicesEnabledAsync: jest.fn(),
+  hasStartedLocationUpdatesAsync: jest.fn(),
+  stopLocationUpdatesAsync: jest.fn(),
+}));
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
+
+const permission = (granted: boolean, accuracy: 'fine' | 'coarse' | 'none') =>
+  jest
+    .mocked(Location.requestForegroundPermissionsAsync)
+    .mockResolvedValue({ granted, android: { accuracy } } as Location.LocationPermissionResponse);
+
+beforeEach(() => {
+  jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValue(true);
+  jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('denied');
+});
+
+test('says what is wrong with location', async () => {
+  permission(false, 'none');
+  expect(await expoLocationRecorder.prepare()).toBe('denied');
+  permission(true, 'coarse');
+  expect(await expoLocationRecorder.prepare()).toBe('approximate');
+  permission(true, 'fine');
+  jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValue(false);
+  expect(await expoLocationRecorder.prepare()).toBe('switched-off');
+});
+
+test('recording is possible without the notification permission', async () => {
+  permission(true, 'fine');
+  expect(await expoLocationRecorder.prepare()).toBeNull();
+});
+
+test('stopping twice is harmless', async () => {
+  jest.mocked(Location.hasStartedLocationUpdatesAsync).mockResolvedValue(false);
+  await expoLocationRecorder.stop();
+  expect(Location.stopLocationUpdatesAsync).not.toHaveBeenCalled();
+});
+
+test('hands over raw points with their accuracy', async () => {
+  const received: GeoPoint[] = [];
+  handleRecordedPoints(async (points) => void received.push(...points));
+  const task = jest.mocked(TaskManager.defineTask).mock.calls[0][1];
+  const coords = { latitude: 52, longitude: 13, accuracy: 7, altitude: 30, speed: 1 };
+  await task({ data: { locations: [{ timestamp: 5, coords }] }, error: null } as never);
+  expect(received).toEqual([{ time: 5, latitude: 52, longitude: 13, accuracy: 7 }]);
+});
