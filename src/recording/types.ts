@@ -8,11 +8,11 @@ export type RecorderProblem = 'denied' | 'approximate' | 'switched-off' | 'faile
  * `WalkSession.receive`, sometimes late and in batches.
  */
 export interface LocationRecorder {
+  /** True when location may already be used, without asking. */
+  isAllowed(): Promise<boolean>;
   /** Asks for permission if needed. Returns null when recording can start. */
   prepare(): Promise<RecorderProblem | null>;
   start(): Promise<void>;
   /** Does nothing when not recording. */
   stop(): Promise<void>;
 }
-
-export type PointListener = (points: GeoPoint[]) => Promise<void>;

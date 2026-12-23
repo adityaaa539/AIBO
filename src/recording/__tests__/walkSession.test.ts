@@ -10,6 +10,7 @@ class FakeRecorder implements LocationRecorder {
   running = false;
   problem: RecorderProblem | null = null;
   failOnStart = false;
+  isAllowed = async () => this.problem === null;
   prepare = async () => this.problem;
   start = async () => {
     if (this.failOnStart) throw new Error('no service');
@@ -77,6 +78,7 @@ test.each<RecorderProblem>(['denied', 'approximate', 'switched-off'])(
 test('leaves no empty walk behind when recording fails to start', async () => {
   const { repo, recorder, session } = await setup();
   await session.open();
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
   recorder.failOnStart = true;
   expect(await session.start()).toBe('failed');
   expect(session.getState().phase).toBe('idle');
@@ -88,6 +90,7 @@ test('stays paused when recording fails to resume', async () => {
   await session.open();
   await session.start();
   await session.pause();
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
   recorder.failOnStart = true;
   expect(await session.resume()).toBe('failed');
   expect(session.getState().phase).toBe('paused');
