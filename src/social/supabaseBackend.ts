@@ -1,6 +1,6 @@
 import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
 
-import { SocialError, type SocialBackend } from './types';
+import { SocialError, type FriendsBackend, type SocialBackend } from './types';
 
 interface Options {
   url: string;
@@ -21,10 +21,12 @@ function checkAuth(error: unknown) {
 
 /** Status 0 means that no answer came back. */
 function checkData({ error, status }: { error: unknown; status: number }) {
-  if (error) throw new SocialError(status === 0 ? 'offline' : 'failed', error);
+  if (!error) return;
+  const isInvite = (error as { message?: string }).message === 'invite not valid';
+  throw new SocialError(status === 0 ? 'offline' : isInvite ? 'invite-not-valid' : 'failed', error);
 }
 
-export function createSupabaseBackend({ url, key, storage, fetch }: Options): SocialBackend {
+export function createSupabaseBackend({ url, key, storage, fetch }: Options): SocialBackend & FriendsBackend {
   const client = createClient(url, key, {
     auth: {
       storage,
@@ -67,6 +69,49 @@ export function createSupabaseBackend({ url, key, storage, fetch }: Options): So
 
     async deleteAccount() {
       checkData(await client.rpc('delete_account'));
+    },
+
+    async listPeople(userId) {
+      // The database only returns my own friendships, and the names of friends and people I blocked.
+      const [friendships, profiles] = await Promise.all([
+        client.from('friendships').select('person_a, person_b'),
+        client.from('profiles').select('id, display_name'),
+      ]);
+      checkData(friendships);
+      checkData(profiles);
+      const friendIds = new Set(friendships.data?.flatMap((pair) => [pair.person_a, pair.person_b]));
+      const others = (profiles.data ?? [])
+        .filter((profile) => profile.id !== userId)
+        .map((profile) => ({ id: profile.id as string, name: profile.display_name as string }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return {
+        friends: others.filter(({ id }) => friendIds.has(id)),
+        blocked: others.filter(({ id }) => !friendIds.has(id)),
+      };
+    },
+
+    async createInvite() {
+      const result = await client.rpc('create_invite');
+      checkData(result);
+      return result.data as string;
+    },
+
+    async acceptInvite(code) {
+      const invite_code = code.replace(/[^a-z0-9]/gi, '').toUpperCase();
+      checkData(await client.rpc('accept_invite', { invite_code }));
+    },
+
+    async removeFriend(userId, friendId) {
+      const [a, b] = [userId, friendId].sort();
+      checkData(await client.from('friendships').delete().eq('person_a', a).eq('person_b', b));
+    },
+
+    async block(personId) {
+      checkData(await client.rpc('block_person', { person: personId }));
+    },
+
+    async unblock(personId) {
+      checkData(await client.from('blocks').delete().eq('blocked', personId));
     },
   };
 }

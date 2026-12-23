@@ -1,10 +1,5 @@
-import {
-  SocialError,
-  type GoogleProblem,
-  type GoogleSignIn,
-  type SocialBackend,
-  type SocialProblem,
-} from './types';
+import { attempt, problemOf } from './attempt';
+import type { GoogleProblem, GoogleSignIn, SocialBackend, SocialProblem } from './types';
 
 export type AccountState =
   /** Not looked up yet. */
@@ -37,20 +32,6 @@ export function tidyName(input: string): string | null {
   const name = input.replace(/[\s\p{Cc}]+/gu, ' ').trim();
   const length = [...name].length;
   return length > 0 && length <= MAX_NAME_LENGTH ? name : null;
-}
-
-function problemOf(error: unknown): SocialProblem {
-  console.warn('Account request failed', error);
-  return error instanceof SocialError ? error.problem : 'failed';
-}
-
-async function attempt(action: () => Promise<void>): Promise<SocialProblem | null> {
-  try {
-    await action();
-    return null;
-  } catch (error) {
-    return problemOf(error);
-  }
 }
 
 export function createAccount({

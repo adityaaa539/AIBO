@@ -1,7 +1,7 @@
 # Stage 3 plan: Social
 
-Status: **approved on 2026-12-23** with Google sign-in and Supabase. Steps 1 to 3 are done. Nothing is
-online, and the app does not share anything yet. Checked on 2026-12-23. The design is in [DESIGN.md](DESIGN.md).
+Status: **approved on 2026-12-23** with Google sign-in and Supabase. Steps 1 to 5 are written, steps 4
+and 5 still have to be tried on phones. The app does not share walks yet. Checked on 2026-12-23. The design is in [DESIGN.md](DESIGN.md).
 
 The outdoor tests of Stage 1 are still open. A recording bug found there is fixed first. Shared
 distances and leaderboards are only as good as the recording.
@@ -72,7 +72,7 @@ Walks stay in SQLite on the phone. The server only gets copies of what was share
 
 ## Steps
 
-Done: 1 to 3.
+Written: 1 to 5.
 
 1. Own signing key, new APK, install once from scratch.
 2. Hiding start and end, tests first.

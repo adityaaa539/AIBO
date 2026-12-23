@@ -106,3 +106,60 @@ test('signing in without a connection is reported as such', async () => {
   const { backend } = setup({ '/auth/v1/token': 'offline' });
   await expect(backend.signIn('id-token', 'nonce')).rejects.toMatchObject({ problem: 'offline' });
 });
+
+describe('friends', () => {
+  test('lists friends and blocked people by name', async () => {
+    const { backend } = setup({
+      ...SIGN_IN,
+      '/rest/v1/friendships?select': { body: [{ person_a: 'ben', person_b: 'me' }, { person_a: 'me', person_b: 'zoe' }] },
+      '/rest/v1/profiles?select': {
+        body: [
+          { id: 'zoe', display_name: 'Asha' },
+          { id: 'me', display_name: 'Me' },
+          { id: 'eve', display_name: 'Eve' },
+          { id: 'ben', display_name: 'Ben' },
+        ],
+      },
+    });
+    await backend.signIn('id-token', 'nonce');
+    expect(await backend.listPeople('me')).toEqual({
+      friends: [{ id: 'zoe', name: 'Asha' }, { id: 'ben', name: 'Ben' }],
+      blocked: [{ id: 'eve', name: 'Eve' }],
+    });
+  });
+
+  test('sends a typed code without spaces and dashes', async () => {
+    const { backend, requests } = setup({ '/rest/v1/rpc/accept_invite': { status: 204 } });
+    await backend.acceptInvite(' abcde-fghjk ');
+    expect(requests[0].body).toEqual({ invite_code: 'ABCDEFGHJK' });
+  });
+
+  test('explains a code that does not work', async () => {
+    const { backend } = setup({
+      '/rest/v1/rpc/accept_invite': { status: 400, body: { code: 'P0001', message: 'invite not valid' } },
+    });
+    await expect(backend.acceptInvite('X')).rejects.toMatchObject({ problem: 'invite-not-valid' });
+  });
+
+  test('creates codes, blocks and unblocks', async () => {
+    const { backend, requests } = setup({
+      '/rest/v1/rpc/create_invite': { body: 'ABCDEFGHJK' },
+      '/rest/v1/rpc/block_person': { status: 204 },
+      '/rest/v1/blocks': { status: 204 },
+    });
+    expect(await backend.createInvite()).toBe('ABCDEFGHJK');
+    await backend.block('eve');
+    await backend.unblock('eve');
+    expect(requests[1].body).toEqual({ person: 'eve' });
+    expect(requests[2]).toMatchObject({ method: 'DELETE', path: '/rest/v1/blocks?blocked=eq.eve' });
+  });
+
+  test.each([['zoe', 'me', 'zoe'], ['ben', 'ben', 'me']])('removes only the friendship with %s', async (friend, a, b) => {
+    const { backend, requests } = setup({ '/rest/v1/friendships': { status: 204 } });
+    await backend.removeFriend('me', friend);
+    expect(requests[0]).toMatchObject({
+      method: 'DELETE',
+      path: `/rest/v1/friendships?person_a=eq.${a}&person_b=eq.${b}`,
+    });
+  });
+});

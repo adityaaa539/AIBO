@@ -1,6 +1,6 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
+import { Alert, Share } from 'react-native';
 
 import RootLayout from '@/app/_layout';
 import TabsLayout from '@/app/(tabs)/_layout';
@@ -16,7 +16,7 @@ import { createWalkSession } from '@/recording/walkSession';
 import type { Services } from '@/services';
 import type { LiveStepsAccess } from '@/steps/liveSteps';
 import { createAccount } from '@/social/account';
-import { SocialError, type GoogleResult } from '@/social/types';
+import { SocialError, type GoogleResult, type Person } from '@/social/types';
 import { createStepMeter } from '@/steps/stepMeter';
 import type { StepAccess } from '@/steps/types';
 import { openTestDatabase } from '@/storage/__tests__/testDatabase';
@@ -66,6 +66,12 @@ const online = {
   userId: null as string | null,
   name: null as string | null,
   google: TOKEN as GoogleResult,
+  friends: [] as Person[],
+  blocked: [] as Person[],
+};
+const move = (id: string, from: Person[], to?: Person[]) => {
+  const [person] = from.splice(from.findIndex((p) => p.id === id), 1);
+  to?.push(person);
 };
 const answer = async <T,>(value: () => T) => {
   if (!online.reachable) throw new SocialError('offline');
@@ -83,9 +89,9 @@ let clock: number;
 const user = userEvent.setup();
 const open = (initialUrl = '/') => renderRouter(routes, { initialUrl });
 const press = async (name: string) => user.press(await screen.findByRole('button', { name }));
-const confirmAlert = async () => {
+const confirmAlert = async (choice = 'Delete') => {
   const buttons = jest.mocked(Alert.alert).mock.lastCall?.[2];
-  await act(async () => buttons?.find((b) => b.text === 'Delete')?.onPress?.());
+  await act(async () => buttons?.find((b) => b.text === choice)?.onPress?.());
 };
 /** 100 m in 72 s. */
 const walkPoints = () => Array.from({ length: 25 }, (_, i) => at(i * 3, (i * 100) / 24));
@@ -93,7 +99,7 @@ const walkPoints = () => Array.from({ length: 25 }, (_, i) => at(i * 3, (i * 100
 beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   Object.assign(phone, { problem: null, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
-  Object.assign(online, { reachable: true, userId: null, name: null, google: TOKEN });
+  Object.assign(online, { reachable: true, userId: null, name: null, google: TOKEN, friends: [], blocked: [] });
   clock = 0;
   const repository = await openWalkRepository(openTestDatabase());
   const recorder = {
@@ -124,6 +130,18 @@ beforeEach(async () => {
     placeFinder: { find },
     suggester: { suggest },
     chosenLoop: createChosenLoop(),
+    friends: {
+      listPeople: () => answer(() => ({ friends: [...online.friends], blocked: [...online.blocked] })),
+      createInvite: () => answer(() => 'ABCDEFGHJK'),
+      acceptInvite: (code) =>
+        answer(() => {
+          if (code !== 'GOODCODE22') throw new SocialError('invite-not-valid');
+          online.friends.push({ id: 'zoe', name: 'Zoe' });
+        }),
+      removeFriend: (_me, id) => answer(() => move(id, online.friends)),
+      block: (id) => answer(() => move(id, online.friends, online.blocked)),
+      unblock: (id) => answer(() => move(id, online.blocked)),
+    },
     account: createAccount({
       google: { signIn: async () => online.google, signOut: async () => {} },
       backend: {
@@ -399,5 +417,67 @@ describe('account', () => {
     expect(online.name).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
     expect(await mockServices.repository.listFinished()).toHaveLength(1);
+  });
+});
+
+describe('friends', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    Object.assign(online, { userId: 'me', name: 'Asha', friends: [{ id: 'ben', name: 'Ben' }] });
+  });
+
+  test('creates a code and shares it', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    await open('/friends');
+    await press('Create invite code');
+    expect(await screen.findByText('ABCDE-FGHJK')).toBeOnTheScreen();
+    await press('Send code');
+    expect(share).toHaveBeenCalledWith({ message: expect.stringContaining('ABCDE-FGHJK') });
+  });
+
+  test('adds a friend with a code', async () => {
+    await open('/friends');
+    expect(await screen.findByRole('button', { name: 'Add friend' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Code from your friend'), 'GOODCODE22');
+    await press('Add friend');
+    expect(await screen.findByRole('button', { name: 'Zoe' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Code from your friend')).toHaveDisplayValue('');
+  });
+
+  test('explains a wrong code and keeps it for correcting', async () => {
+    await open('/friends');
+    await user.type(await screen.findByLabelText('Code from your friend'), 'WRONG');
+    await press('Add friend');
+    expect(Alert.alert).toHaveBeenCalledWith('Friend not added', expect.stringMatching(/used, expired/));
+    expect(screen.getByLabelText('Code from your friend')).toHaveDisplayValue('WRONG');
+  });
+
+  test('removes a friend after asking', async () => {
+    await open('/friends');
+    await press('Ben');
+    expect(online.friends).toHaveLength(1);
+    await confirmAlert('Remove');
+    expect(screen.queryByRole('button', { name: 'Ben' })).toBeNull();
+    expect(online.blocked).toEqual([]);
+  });
+
+  test('blocks and unblocks', async () => {
+    await open('/friends');
+    await press('Ben');
+    await confirmAlert('Block');
+    await press('Unblock Ben');
+    expect(online.blocked).toEqual([]);
+    expect(online.friends).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Unblock Ben' })).toBeNull();
+  });
+
+  test('says when there are no friends yet, but not when they could not be loaded', async () => {
+    online.friends = [];
+    await open('/friends');
+    expect(await screen.findByText(/No friends yet/)).toBeOnTheScreen();
+    mockServices.friends.listPeople = async () => Promise.reject(new SocialError('offline'));
+    await open('/friends');
+    expect(await screen.findByText(/Check your internet connection/)).toBeOnTheScreen();
+    expect(screen.queryByText(/No friends yet/)).toBeNull();
   });
 });

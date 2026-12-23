@@ -11,6 +11,7 @@ import { createAccount, type Account } from './social/account';
 import { GOOGLE_WEB_CLIENT_ID, SUPABASE_KEY, SUPABASE_URL } from './social/config';
 import { createGoogleSignIn } from './social/google';
 import { createSupabaseBackend } from './social/supabaseBackend';
+import type { FriendsBackend } from './social/types';
 import { pedometer } from './steps/pedometer';
 import { createStepMeter, type StepMeter } from './steps/stepMeter';
 import { stepSource } from './steps/stepSource';
@@ -33,12 +34,14 @@ export interface Services {
   suggester: RouteSuggester;
   chosenLoop: ChosenLoop;
   account: Account;
+  friends: FriendsBackend;
 }
 
 async function createServices(): Promise<Services> {
   const repository = await openWalkRepository(await openDatabaseAsync('walks.db'));
   const recorder = expoLocationRecorder;
   const session = createWalkSession({ repository, recorder });
+  const social = createSupabaseBackend({ url: SUPABASE_URL, key: SUPABASE_KEY, storage: Storage });
   return {
     repository,
     recorder,
@@ -49,9 +52,10 @@ async function createServices(): Promise<Services> {
     suggester: createServerSuggester(SUGGEST_SERVER_URL),
     chosenLoop: createChosenLoop(),
     account: createAccount({
-      backend: createSupabaseBackend({ url: SUPABASE_URL, key: SUPABASE_KEY, storage: Storage }),
+      backend: social,
       google: createGoogleSignIn(nativeGoogleSignIn, GOOGLE_WEB_CLIENT_ID),
     }),
+    friends: social,
   };
 }
 

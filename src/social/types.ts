@@ -1,4 +1,4 @@
-export type SocialProblem = 'offline' | 'failed';
+export type SocialProblem = 'offline' | 'failed' | 'invite-not-valid';
 
 /** Thrown by a SocialBackend. */
 export class SocialError extends Error {
@@ -31,4 +31,22 @@ export interface SocialBackend {
   getName(userId: string): Promise<string | null>;
   saveName(userId: string, name: string): Promise<void>;
   deleteAccount(): Promise<void>;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+}
+
+/** Each function throws a SocialError when it does not work. */
+export interface FriendsBackend {
+  /** Friends and the people I blocked, by name. */
+  listPeople(userId: string): Promise<{ friends: Person[]; blocked: Person[] }>;
+  /** A code that works once, for a week. It replaces my last one. */
+  createInvite(): Promise<string>;
+  acceptInvite(code: string): Promise<void>;
+  removeFriend(userId: string, friendId: string): Promise<void>;
+  /** Also ends the friendship. */
+  block(personId: string): Promise<void>;
+  unblock(personId: string): Promise<void>;
 }

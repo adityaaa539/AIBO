@@ -6,7 +6,7 @@ to find loops.
 
 **Status:** Stage 1 (Track) and Stage 2 (Suggest) are written and their automated tests pass. The
 outdoor tests [below](#outdoor-tests) still have to be done on a real phone. Stage 3 (Social) is being
-built: hiding start and end, the database rules and signing in are written. Friends and sharing are not.
+built: hiding start and end, the database rules, signing in and friends are written. Sharing and the leaderboard are not.
 
 Design: [docs/DESIGN.md](docs/DESIGN.md) · Plans:
 [Stage 1](docs/PLAN-STAGE-1.md), [Stage 2](docs/PLAN-STAGE-2.md),
@@ -114,8 +114,8 @@ the key. Then put the address in `src/suggest/config.ts`.
 
 ## Database
 
-The `supabase` folder holds the tables and access rules for friends and sharing. **Nothing is online yet.**
-The tests run the real rules in a Postgres inside Node, as a friend, a stranger, a former friend, a
+The `supabase` folder holds the tables and access rules for friends and sharing. The SQL file was run by hand in the
+project's SQL Editor; later changes need a new file, run the same way. The tests run the real rules in a Postgres inside Node, as a friend, a stranger, a former friend, a
 blocked person and someone who is not signed in.
 
 ```bash
