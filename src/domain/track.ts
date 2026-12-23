@@ -1,5 +1,5 @@
 import { TRACK_RULES } from './config';
-import type { GeoPoint, Segment } from './types';
+import type { GeoPoint, Place, Segment } from './types';
 
 export interface Track {
   distanceMeters: number;
@@ -10,7 +10,7 @@ export interface Track {
 const EARTH_RADIUS_METERS = 6_371_000;
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 
-export function metersBetween(a: GeoPoint, b: GeoPoint): number {
+export function metersBetween(a: Place, b: Place): number {
   const dLat = toRadians(b.latitude - a.latitude);
   const dLon = toRadians(b.longitude - a.longitude);
   const h =
