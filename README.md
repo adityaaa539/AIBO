@@ -114,9 +114,10 @@ the key. Then put the address in `src/suggest/config.ts`.
 
 ## Database
 
-The `supabase` folder holds the tables and access rules for friends and sharing. The SQL file was run by hand in the
-project's SQL Editor; later changes need a new file, run the same way. The tests run the real rules in a Postgres inside Node, as a friend, a stranger, a former friend, a
-blocked person and someone who is not signed in.
+The `supabase` folder holds the tables and access rules for friends and sharing. The SQL file was run
+by hand in the project's SQL Editor. Later changes need a new file, run the same way. The tests run the
+real rules in a Postgres inside Node, as a friend, a stranger, a former friend, a blocked person and
+someone who is not signed in.
 
 ```bash
 cd supabase
@@ -181,6 +182,7 @@ place that picks the implementations.
 | Notifications | Shows that recording is on. Recording also works if you refuse. |
 | Read steps (Health Connect) | Steps today and during a walk. Nothing else is read or written. |
 | Physical activity | Live step count during a walk. Recording also works if you refuse. |
+| Biometrics | Comes with Google's sign-in component. AIBO does not use it and Android does not ask for it. |
 | Internet, network state, Wi-Fi state | Map tiles and loop suggestions. |
 | Vibrate | Added by the Expo template. AIBO does not use it. |
 
