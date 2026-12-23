@@ -1,0 +1,223 @@
+import { at } from '@/domain/__tests__/helpers';
+import { openWalkRepository } from '@/storage/sqliteWalkRepository';
+import { openTestDatabase } from '@/storage/__tests__/testDatabase';
+import type { WalkRepository } from '@/storage/types';
+
+import type { LocationRecorder, RecorderProblem } from '../types';
+import { createWalkSession } from '../walkSession';
+
+class FakeRecorder implements LocationRecorder {
+  running = false;
+  problem: RecorderProblem | null = null;
+  failOnStart = false;
+  prepare = async () => this.problem;
+  start = async () => {
+    if (this.failOnStart) throw new Error('no service');
+    this.running = true;
+  };
+  stop = async () => {
+    this.running = false;
+  };
+}
+
+const MINUTE = 60_000;
+
+async function setup() {
+  const repo = await openWalkRepository(openTestDatabase());
+  const clock = { now: 0 };
+  const recorder = new FakeRecorder();
+  const launch = (withRecorder = recorder) =>
+    createWalkSession({ repository: repo, recorder: withRecorder, now: () => clock.now });
+  return { repo, clock, recorder, launch, session: launch() };
+}
+const onlyWalk = async (repo: WalkRepository) => (await repo.findUnfinished())!;
+
+test('records a walk with a pause', async () => {
+  const { repo, clock, recorder, session } = await setup();
+  await session.open();
+  expect(session.getState().phase).toBe('idle');
+
+  expect(await session.start()).toBeNull();
+  expect(session.getState().phase).toBe('recording');
+  expect(recorder.running).toBe(true);
+  await session.receive([at(3, 0), at(6, 4)]);
+  expect(session.getState().walk?.segments[0].points).toHaveLength(2);
+
+  clock.now = 10_000;
+  await session.pause();
+  expect(session.getState().phase).toBe('paused');
+  expect(recorder.running).toBe(false);
+
+  clock.now = 50_000;
+  expect(await session.resume()).toBeNull();
+  expect(recorder.running).toBe(true);
+  await session.receive([at(53, 9)]);
+
+  clock.now = 60_000;
+  const id = await session.finish();
+  expect(recorder.running).toBe(false);
+  expect(session.getState()).toEqual({ phase: 'idle', walk: null });
+  const walk = await repo.get(id!);
+  expect(walk).toMatchObject({ status: 'finished', startedAt: 0, endedAt: 60_000 });
+  expect(walk?.segments.map((s) => s.points.length)).toEqual([2, 1]);
+});
+
+test.each<RecorderProblem>(['denied', 'approximate', 'switched-off'])(
+  'does not start a walk when location is %s',
+  async (problem) => {
+    const { repo, recorder, session } = await setup();
+    await session.open();
+    recorder.problem = problem;
+    expect(await session.start()).toBe(problem);
+    expect(session.getState().phase).toBe('idle');
+    expect(await repo.findUnfinished()).toBeNull();
+  },
+);
+
+test('leaves no empty walk behind when recording fails to start', async () => {
+  const { repo, recorder, session } = await setup();
+  await session.open();
+  recorder.failOnStart = true;
+  expect(await session.start()).toBe('failed');
+  expect(session.getState().phase).toBe('idle');
+  expect(await repo.findUnfinished()).toBeNull();
+});
+
+test('stays paused when recording fails to resume', async () => {
+  const { recorder, session } = await setup();
+  await session.open();
+  await session.start();
+  await session.pause();
+  recorder.failOnStart = true;
+  expect(await session.resume()).toBe('failed');
+  expect(session.getState().phase).toBe('paused');
+});
+
+test('a double tap on start makes one walk', async () => {
+  const { session } = await setup();
+  await session.open();
+  expect(await Promise.all([session.start(), session.start()])).toEqual([null, null]);
+  expect(session.getState().phase).toBe('recording');
+});
+
+test('tells listeners about changes until they unsubscribe', async () => {
+  const { session } = await setup();
+  await session.open();
+  const phases: string[] = [];
+  const unsubscribe = session.subscribe(() => phases.push(session.getState().phase));
+  await session.start();
+  unsubscribe();
+  await session.pause();
+  expect(phases).toEqual(['recording']);
+});
+
+test('keeps points that arrive after pause but were taken before it', async () => {
+  const { clock, session } = await setup();
+  await session.open();
+  await session.start();
+  clock.now = 10_000;
+  await session.pause();
+  await session.receive([at(8, 0), at(12, 0)]);
+  expect(session.getState().walk?.segments[0].points.map((p) => p.time)).toEqual([8000]);
+});
+
+test('keeps points that arrive just after finishing', async () => {
+  const { repo, clock, session } = await setup();
+  await session.open();
+  await session.start();
+  clock.now = 10_000;
+  const id = await session.finish();
+  await session.receive([at(9, 0)]);
+  expect((await repo.get(id!))?.segments[0].points).toHaveLength(1);
+});
+
+test('discarding removes the walk', async () => {
+  const { repo, recorder, session } = await setup();
+  await session.open();
+  await session.start();
+  await session.discard();
+  expect(recorder.running).toBe(false);
+  expect(session.getState().phase).toBe('idle');
+  expect(await repo.findUnfinished()).toBeNull();
+});
+
+describe('after the app process was closed', () => {
+  test('points are still saved before any screen opens', async () => {
+    const { repo, session, launch } = await setup();
+    await session.open();
+    await session.start();
+    const background = launch();
+    await background.receive([at(5, 0)]);
+    expect((await onlyWalk(repo)).segments[0].points).toHaveLength(1);
+  });
+
+  test('carries on when hardly any time was lost', async () => {
+    const { clock, session, launch } = await setup();
+    await session.open();
+    await session.start();
+    await session.receive([at(60, 0)]);
+    clock.now = 2 * MINUTE;
+    const recorder = new FakeRecorder();
+    const reopened = launch(recorder);
+    await reopened.open();
+    expect(reopened.getState().phase).toBe('recording');
+    expect(recorder.running).toBe(true);
+  });
+
+  test('a paused walk is still paused', async () => {
+    const { session, launch } = await setup();
+    await session.open();
+    await session.start();
+    await session.pause();
+    const reopened = launch();
+    await reopened.open();
+    expect(reopened.getState().phase).toBe('paused');
+  });
+
+  const interrupted = async () => {
+    const context = await setup();
+    await context.session.open();
+    await context.session.start();
+    await context.session.receive([at(60, 0)]);
+    context.clock.now = 180 * MINUTE;
+    const reopened = context.launch();
+    await reopened.open();
+    return { ...context, reopened };
+  };
+
+  test('asks what to do when a longer stretch is missing', async () => {
+    const { reopened } = await interrupted();
+    expect(reopened.getState().phase).toBe('interrupted');
+  });
+
+  test('adds late points but not ones from after the return', async () => {
+    const { repo, reopened } = await interrupted();
+    await reopened.receive([at(70, 3), at(180 * 60 + 5, 900)]);
+    expect((await onlyWalk(repo)).segments[0].points.map((p) => p.time)).toEqual([60_000, 70_000]);
+  });
+
+  test('finishing ends the walk at the last known point', async () => {
+    const { repo, reopened } = await interrupted();
+    const id = await reopened.finish();
+    expect((await repo.get(id!))?.endedAt).toBe(60_000);
+  });
+
+  test('resuming leaves out the missing time', async () => {
+    const { repo, reopened, recorder } = await interrupted();
+    expect(await reopened.resume()).toBeNull();
+    expect(recorder.running).toBe(true);
+    expect((await onlyWalk(repo)).segments).toMatchObject([
+      { startedAt: 0, endedAt: 60_000 },
+      { startedAt: 180 * MINUTE, endedAt: null },
+    ]);
+  });
+
+  test('opening a screen again does not disturb a running walk', async () => {
+    const { clock, session } = await setup();
+    await session.open();
+    await session.start();
+    clock.now = 30 * MINUTE;
+    await session.open();
+    expect(session.getState().phase).toBe('recording');
+  });
+});
