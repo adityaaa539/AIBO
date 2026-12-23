@@ -6,7 +6,7 @@ to find loops.
 
 **Status:** Stage 1 (Track) and Stage 2 (Suggest) are written and their automated tests pass. The
 outdoor tests [below](#outdoor-tests) still have to be done on a real phone. Stage 3 (Social) is being
-built: hiding start and end and the database rules are done, but the app does not use them yet.
+built: hiding start and end, the database rules and signing in are written. Friends and sharing are not.
 
 Design: [docs/DESIGN.md](docs/DESIGN.md) · Plans:
 [Stage 1](docs/PLAN-STAGE-1.md), [Stage 2](docs/PLAN-STAGE-2.md),
@@ -150,6 +150,9 @@ flowchart TD
   Repo --> SQLite[("SQLite on the phone")]
   Source --> HC["Health Connect"]
   Map --> MapLibre["MapLibre + OpenFreeMap"]
+  UI --> Account["Account<br/>src/social"]
+  Account --> Google["Google sign-in<br/>modules/google-sign-in"]
+  Account -- "only after signing in" --> Supabase[("Supabase<br/>supabase/")]
   UI --> Suggester["RouteSuggester<br/>src/suggest"]
   Suggester -- "rounded start, distance" --> Server["Server<br/>server/"]
   Server --> HeiGIT["HeiGIT: openrouteservice loops,<br/>OpenStreetMap data"]

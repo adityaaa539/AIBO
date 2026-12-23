@@ -3,15 +3,18 @@ import { Alert, Linking, ScrollView, StyleSheet } from 'react-native';
 
 import type { StepAccess } from '@/steps/types';
 import { Body, Button, Card, Row } from '@/ui/components';
-import { useOnShow, useSession } from '@/ui/hooks';
-import { confirmDelete, STEP_ACCESS_NOTES } from '@/ui/messages';
+import { useAccount, useOnShow, useSession } from '@/ui/hooks';
+import { ACCOUNT_PROBLEMS, confirmDelete, STEP_ACCESS_NOTES } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
 
 export default function SettingsScreen() {
-  const { repository, steps } = useServices();
+  const { repository, steps, account } = useServices();
+  const accountState = useAccount();
+  const isSignedIn = accountState.kind !== 'checking' && accountState.kind !== 'signed-out';
   const { phase } = useSession();
   const [access, setAccess] = useState<StepAccess | null>(null);
   useOnShow(async () => setAccess(await steps.getAccess()));
+  useOnShow(account.refresh);
 
   const connect = async () => {
     try {
@@ -26,6 +29,20 @@ export default function SettingsScreen() {
       'Delete all walks?',
       'All routes, times and steps will be deleted from this phone. This cannot be undone.',
       repository.deleteAll,
+    );
+
+  const signOut = async () => {
+    const problem = await account.signOut();
+    if (problem) Alert.alert('Not signed out', ACCOUNT_PROBLEMS[problem]);
+  };
+  const deleteAccount = () =>
+    confirmDelete(
+      'Delete your account?',
+      'Your name, friends and everything you shared will be deleted from the server. Walks on this phone stay. This cannot be undone.',
+      async () => {
+        const problem = await account.deleteAccount();
+        if (problem) throw new Error(problem);
+      },
     );
 
   return (
@@ -60,11 +77,25 @@ export default function SettingsScreen() {
         </Row>
       </Card>
 
+      {isSignedIn && (
+        <Card title="Account">
+          <Body>
+            {accountState.kind === 'ready'
+              ? `Friends see you as ${accountState.name}.`
+              : 'You are signed in with Google.'}
+          </Body>
+          <Row>
+            <Button label="Sign out" kind="plain" onPress={() => void signOut()} />
+            <Button label="Delete account" kind="danger" onPress={deleteAccount} />
+          </Row>
+        </Card>
+      )}
+
       <Card title="Privacy">
         <Body>
           Your walks and steps stay on this phone and are not backed up. To draw the map, the app
           asks OpenFreeMap for the area you are looking at. When you search for loops, your start
-          point is sent, rounded to about 100 m.
+          point is sent, rounded to about 100 m. An account is only needed for friends.
         </Body>
         <Row>
           <Button

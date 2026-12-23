@@ -1,9 +1,16 @@
 import { openDatabaseAsync } from 'expo-sqlite';
+import Storage from 'expo-sqlite/kv-store';
+
+import nativeGoogleSignIn from '../modules/google-sign-in';
 
 import { expoPlaceFinder, type PlaceFinder } from './location/currentPlace';
 import { expoLocationRecorder, handleRecordedPoints } from './recording/expoLocationRecorder';
 import type { LocationRecorder } from './recording/types';
 import { createWalkSession, type WalkSession } from './recording/walkSession';
+import { createAccount, type Account } from './social/account';
+import { GOOGLE_WEB_CLIENT_ID, SUPABASE_KEY, SUPABASE_URL } from './social/config';
+import { createGoogleSignIn } from './social/google';
+import { createSupabaseBackend } from './social/supabaseBackend';
 import { pedometer } from './steps/pedometer';
 import { createStepMeter, type StepMeter } from './steps/stepMeter';
 import { stepSource } from './steps/stepSource';
@@ -25,6 +32,7 @@ export interface Services {
   placeFinder: PlaceFinder;
   suggester: RouteSuggester;
   chosenLoop: ChosenLoop;
+  account: Account;
 }
 
 async function createServices(): Promise<Services> {
@@ -40,6 +48,10 @@ async function createServices(): Promise<Services> {
     placeFinder: expoPlaceFinder,
     suggester: createServerSuggester(SUGGEST_SERVER_URL),
     chosenLoop: createChosenLoop(),
+    account: createAccount({
+      backend: createSupabaseBackend({ url: SUPABASE_URL, key: SUPABASE_KEY, storage: Storage }),
+      google: createGoogleSignIn(nativeGoogleSignIn, GOOGLE_WEB_CLIENT_ID),
+    }),
   };
 }
 

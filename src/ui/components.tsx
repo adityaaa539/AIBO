@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useTheme } from './theme';
 
@@ -62,6 +62,26 @@ export function Body({ children }: { children: ReactNode }) {
   return <Text style={[styles.body, { color: useTheme().muted }]}>{children}</Text>;
 }
 
+interface FieldProps {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+}
+
+export function Field({ label, value, onChangeText }: FieldProps) {
+  const theme = useTheme();
+  return (
+    <TextInput
+      accessibilityLabel={label}
+      placeholder={label}
+      placeholderTextColor={theme.muted}
+      value={value}
+      onChangeText={onChangeText}
+      style={[styles.field, { color: theme.text, borderColor: theme.border }]}
+    />
+  );
+}
+
 export const Row = ({ children }: { children: ReactNode }) => <View style={styles.row}>{children}</View>;
 
 const styles = StyleSheet.create({
@@ -80,5 +100,6 @@ const styles = StyleSheet.create({
   card: { gap: 10, padding: 16, borderRadius: 16, borderWidth: 1 },
   cardTitle: { fontSize: 17, fontWeight: '600' },
   body: { fontSize: 15, lineHeight: 21 },
+  field: { minHeight: 52, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, fontSize: 17 },
   row: { flexDirection: 'row', gap: 12 },
 });

@@ -22,7 +22,7 @@ distances and leaderboards are only as good as the recording.
 | Data | When | Who sees it |
 | --- | --- | --- |
 | Display name and account ID | When you sign in | You and your friends |
-| Email address from the sign-in | When you sign in | Only the sign-in service. Never shown to friends. |
+| Email address, name and picture link from Google | When you sign in | Only the sign-in service. Never shown to friends. |
 | Distance, time, date and shortened route of a walk | Only when you share that walk | Your friends |
 | Total distance of the week | Only with the leaderboard switched on | Your friends |
 | Exact GPS points, times of day, steps, unshared walks | Never | Nobody |

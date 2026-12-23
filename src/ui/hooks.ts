@@ -16,6 +16,11 @@ export function useChosenLoop() {
   return useSyncExternalStore(chosenLoop.subscribe, chosenLoop.get);
 }
 
+export function useAccount() {
+  const { account } = useServices();
+  return useSyncExternalStore(account.subscribe, account.getState);
+}
+
 export function useStepMeter() {
   const { stepMeter } = useServices();
   return useSyncExternalStore(stepMeter.subscribe, stepMeter.getState);

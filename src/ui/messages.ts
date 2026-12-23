@@ -2,6 +2,7 @@ import { Alert, Linking } from 'react-native';
 
 import type { CurrentPlace } from '@/location/currentPlace';
 import type { RecorderProblem } from '@/recording/types';
+import type { AccountProblem } from '@/social/account';
 import type { StepMeterState } from '@/steps/stepMeter';
 import type { StepResult } from '@/steps/types';
 import type { SuggestProblem } from '@/suggest/types';
@@ -42,6 +43,13 @@ export function confirmDelete(title: string, message: string, onConfirm: () => P
     },
   ]);
 }
+
+export const ACCOUNT_PROBLEMS: Record<AccountProblem, string> = {
+  offline: 'No answer. Check your internet connection and try again.',
+  failed: 'That did not work. Please try again later.',
+  'no-google': 'Google sign-in is not available on this phone. It needs Google Play services.',
+  'no-account': 'There is no Google account on this phone. Add one in the phone settings first.',
+};
 
 export const SUGGEST_PROBLEMS: Record<SuggestProblem, string> = {
   offline: 'No answer. Check your internet connection and try again.',

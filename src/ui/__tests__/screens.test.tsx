@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 
 import RootLayout from '@/app/_layout';
 import TabsLayout from '@/app/(tabs)/_layout';
+import FriendsScreen from '@/app/(tabs)/friends';
 import HistoryScreen from '@/app/(tabs)/history';
 import RecordScreen from '@/app/(tabs)/index';
 import SettingsScreen from '@/app/(tabs)/settings';
@@ -14,6 +15,8 @@ import type { RecorderProblem } from '@/recording/types';
 import { createWalkSession } from '@/recording/walkSession';
 import type { Services } from '@/services';
 import type { LiveStepsAccess } from '@/steps/liveSteps';
+import { createAccount } from '@/social/account';
+import { SocialError, type GoogleResult } from '@/social/types';
 import { createStepMeter } from '@/steps/stepMeter';
 import type { StepAccess } from '@/steps/types';
 import { openTestDatabase } from '@/storage/__tests__/testDatabase';
@@ -41,6 +44,7 @@ const routes = {
   _layout: RootLayout,
   '(tabs)/_layout': TabsLayout,
   '(tabs)/index': RecordScreen,
+  '(tabs)/friends': FriendsScreen,
   '(tabs)/history': HistoryScreen,
   '(tabs)/settings': SettingsScreen,
   '(tabs)/suggest': SuggestScreen,
@@ -54,6 +58,18 @@ const phone = {
   sources: [] as string[],
   liveAccess: 'granted' as LiveStepsAccess,
   takeStep: (_reading: number) => {},
+};
+const TOKEN: GoogleResult = { kind: 'token', idToken: 'token', nonce: 'nonce' };
+/** The account server and the Google window. */
+const online = {
+  reachable: true,
+  userId: null as string | null,
+  name: null as string | null,
+  google: TOKEN as GoogleResult,
+};
+const answer = async <T,>(value: () => T) => {
+  if (!online.reachable) throw new SocialError('offline');
+  return value();
 };
 const place = { latitude: 1.23456, longitude: 2.34567 };
 const suggestion = (distanceMeters: number, reason: string) => ({
@@ -77,6 +93,7 @@ const walkPoints = () => Array.from({ length: 25 }, (_, i) => at(i * 3, (i * 100
 beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   Object.assign(phone, { problem: null, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
+  Object.assign(online, { reachable: true, userId: null, name: null, google: TOKEN });
   clock = 0;
   const repository = await openWalkRepository(openTestDatabase());
   const recorder = {
@@ -107,6 +124,17 @@ beforeEach(async () => {
     placeFinder: { find },
     suggester: { suggest },
     chosenLoop: createChosenLoop(),
+    account: createAccount({
+      google: { signIn: async () => online.google, signOut: async () => {} },
+      backend: {
+        getUserId: async () => online.userId,
+        signIn: () => answer(() => void (online.userId = 'me')),
+        signOut: () => answer(() => void (online.userId = null)),
+        getName: () => answer(() => online.name),
+        saveName: (_id, name) => answer(() => void (online.name = name)),
+        deleteAccount: () => answer(() => void (online.name = null)),
+      },
+    }),
   };
   find.mockReset().mockResolvedValue({ place });
   suggest.mockReset().mockImplementation(async ({ timeOfDay }) => ({
@@ -301,5 +329,75 @@ describe('suggest', () => {
     await press('Stop');
     await screen.findByText(/No route to show/);
     expect(mockServices.chosenLoop.get()).toBeNull();
+  });
+});
+
+describe('account', () => {
+  beforeEach(() => void jest.spyOn(console, 'warn').mockImplementation(() => {}));
+
+  test('says what is sent, signs in and asks for a name', async () => {
+    await open('/friends');
+    expect(await screen.findByText(/email address/)).toBeOnTheScreen();
+    await press('Sign in with Google');
+    const save = await screen.findByRole('button', { name: 'Save name' });
+    expect(save).toBeDisabled();
+    await user.type(screen.getByLabelText('Your name'), 'Asha');
+    await press('Save name');
+    expect(await screen.findByText(/Asha/)).toBeOnTheScreen();
+    expect(online.name).toBe('Asha');
+  });
+
+  test.each([
+    ['no-google', /not available on this phone/],
+    ['no-account', /Google account/],
+    ['failed', /did not work/],
+  ] as const)('explains %s', async (problem, words) => {
+    online.google = { kind: 'problem', problem };
+    await open('/friends');
+    await press('Sign in with Google');
+    expect(Alert.alert).toHaveBeenCalledWith(expect.any(String), expect.stringMatching(words));
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeOnTheScreen();
+  });
+
+  test('closing the Google window shows no message', async () => {
+    online.google = { kind: 'cancelled' };
+    await open('/friends');
+    await press('Sign in with Google');
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  test('without a connection a signed-in person can try again', async () => {
+    Object.assign(online, { userId: 'me', name: 'Asha', reachable: false });
+    await open('/friends');
+    expect(await screen.findByText(/connection/)).toBeOnTheScreen();
+    online.reachable = true;
+    await press('Try again');
+    expect(await screen.findByText(/Asha/)).toBeOnTheScreen();
+  });
+
+  test('Settings offers sign out only to a signed-in person', async () => {
+    await open('/settings');
+    await screen.findByText('Privacy');
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  });
+
+  test('signs out in Settings', async () => {
+    Object.assign(online, { userId: 'me', name: 'Asha' });
+    await open('/settings');
+    await press('Sign out');
+    expect(online.userId).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  });
+
+  test('deletes the account after asking, and keeps the walks', async () => {
+    Object.assign(online, { userId: 'me', name: 'Asha' });
+    await saveWalk();
+    await open('/settings');
+    await press('Delete account');
+    expect(online.name).toBe('Asha');
+    await confirmAlert();
+    expect(online.name).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
+    expect(await mockServices.repository.listFinished()).toHaveLength(1);
   });
 });
