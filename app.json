@@ -23,6 +23,7 @@
     },
     "plugins": [
       "./plugins/withGradleMemory",
+      "./plugins/withReleaseSigning",
       "expo-router",
       "expo-status-bar",
       "expo-sqlite",

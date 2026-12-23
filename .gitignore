@@ -45,3 +45,8 @@ yarn-error.*
 
 # Claude Code personal files
 .claude/settings.local.json
+
+# signing key: must never be in the repository
+*.keystore
+/aibo-signing/
+signing.properties
