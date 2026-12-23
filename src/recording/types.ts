@@ -1,5 +1,3 @@
-import type { GeoPoint } from '@/domain/types';
-
 /** Why recording cannot start. */
 export type RecorderProblem = 'denied' | 'approximate' | 'switched-off' | 'failed';
 
