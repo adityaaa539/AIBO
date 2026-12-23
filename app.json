@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "AIBO",
+    "slug": "aibo",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "aibo",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android", "ios"],
+    "ios": { "bundleIdentifier": "com.adityaaa539.aibo" },
+    "android": {
+      "package": "com.adityaaa539.aibo",
+      "allowBackup": false,
+      "permissions": ["android.permission.health.READ_STEPS"],
+      "blockedPermissions": [
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "AIBO uses your location to record the route of your walk.",
+          "isAndroidForegroundServiceEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      "@maplibre/maplibre-react-native",
+      "react-native-health-connect",
+      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}
