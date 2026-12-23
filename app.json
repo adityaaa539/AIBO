@@ -21,6 +21,7 @@
       ]
     },
     "plugins": [
+      "./plugins/withGradleMemory",
       "expo-router",
       "expo-status-bar",
       "expo-sqlite",
