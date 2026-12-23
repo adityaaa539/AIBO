@@ -1,0 +1,44 @@
+import type { GeoPoint, Segment } from '@/domain/types';
+import type { StepReading } from '@/steps/types';
+
+export type WalkStatus = 'recording' | 'paused' | 'finished';
+
+export interface Walk {
+  id: number;
+  status: WalkStatus;
+  startedAt: number;
+  endedAt: number | null;
+  steps: StepReading | null;
+  segments: Segment[];
+}
+
+export interface WalkSummary {
+  id: number;
+  startedAt: number;
+  durationMs: number;
+  distanceMeters: number;
+}
+
+export interface WalkRepository {
+  start(at: number): Promise<number>;
+  pause(walkId: number, at: number): Promise<void>;
+  resume(walkId: number, at: number): Promise<void>;
+  finish(walkId: number, at: number): Promise<void>;
+  /** Files each point under the segment that was being recorded at that moment. */
+  addPoints(walkId: number, points: GeoPoint[]): Promise<void>;
+  get(walkId: number): Promise<Walk | null>;
+  findUnfinished(): Promise<Walk | null>;
+  listFinished(): Promise<WalkSummary[]>;
+  saveSteps(walkId: number, steps: StepReading): Promise<void>;
+  delete(walkId: number): Promise<void>;
+  deleteAll(): Promise<void>;
+}
+
+/** The part of expo-sqlite that storage needs. Tests use another SQLite with the same shape. */
+export interface SqlDatabase {
+  execAsync(sql: string): Promise<void>;
+  runAsync(sql: string, params: SqlValue[]): Promise<{ lastInsertRowId: number; changes: number }>;
+  getAllAsync<T>(sql: string, params: SqlValue[]): Promise<T[]>;
+  getFirstAsync<T>(sql: string, params: SqlValue[]): Promise<T | null>;
+}
+export type SqlValue = string | number | null;

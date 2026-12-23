@@ -1,0 +1,67 @@
+import type { SqlDatabase } from './types';
+
+export type Migration = string;
+
+/**
+ * Applied in order, once each. Never edit a migration that has been released:
+ * add a new one at the end.
+ */
+export const MIGRATIONS: Migration[] = [
+  `
+  CREATE TABLE walks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    status TEXT NOT NULL CHECK (status IN ('recording', 'paused', 'finished')),
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    steps INTEGER,
+    steps_sources TEXT,
+    steps_read_at INTEGER,
+    distance_m REAL,
+    distance_rules_version INTEGER
+  );
+  CREATE UNIQUE INDEX only_one_unfinished_walk ON walks ((1)) WHERE status <> 'finished';
+
+  CREATE TABLE segments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    walk_id INTEGER NOT NULL REFERENCES walks (id) ON DELETE CASCADE,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER
+  );
+  CREATE INDEX segments_by_walk ON segments (walk_id, started_at);
+
+  CREATE TABLE points (
+    segment_id INTEGER NOT NULL REFERENCES segments (id) ON DELETE CASCADE,
+    time INTEGER NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    accuracy REAL,
+    PRIMARY KEY (segment_id, time)
+  ) WITHOUT ROWID;
+  `,
+];
+
+export async function inTransaction<T>(db: SqlDatabase, work: () => Promise<T>): Promise<T> {
+  await db.execAsync('BEGIN IMMEDIATE');
+  try {
+    const result = await work();
+    await db.execAsync('COMMIT');
+    return result;
+  } catch (error) {
+    await db.execAsync('ROLLBACK');
+    throw error;
+  }
+}
+
+export async function migrate(db: SqlDatabase, migrations = MIGRATIONS): Promise<void> {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
+  const current = row?.user_version ?? 0;
+  if (current > migrations.length) {
+    throw new Error('These walks were saved by a newer version of the app. Please update it.');
+  }
+  for (let index = current; index < migrations.length; index++) {
+    await inTransaction(db, async () => {
+      await db.execAsync(migrations[index]);
+      await db.execAsync(`PRAGMA user_version = ${index + 1}`);
+    });
+  }
+}

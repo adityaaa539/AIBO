@@ -1,0 +1,215 @@
+import { TRACK_RULES_VERSION } from '@/domain/config';
+import { computeTrack } from '@/domain/track';
+import type { GeoPoint, Segment } from '@/domain/types';
+import type { StepReading } from '@/steps/types';
+
+import { inTransaction, migrate } from './migrations';
+import type { SqlDatabase, SqlValue, Walk, WalkRepository, WalkStatus } from './types';
+
+interface WalkRow {
+  id: number;
+  status: WalkStatus;
+  started_at: number;
+  ended_at: number | null;
+  steps: number | null;
+  steps_sources: string | null;
+  steps_read_at: number | null;
+  distance_m: number | null;
+  distance_rules_version: number | null;
+}
+interface SegmentRow {
+  id: number;
+  started_at: number;
+  ended_at: number | null;
+}
+
+/** SQLite limits how many values one statement may carry. */
+const POINTS_PER_INSERT = 150;
+
+export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepository> {
+  // secure_delete overwrites deleted locations instead of only unlinking them.
+  await db.execAsync(
+    'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;',
+  );
+  await migrate(db);
+
+  // Transactions share one connection, so writes take turns.
+  let lastWrite: Promise<unknown> = Promise.resolve();
+  const write = <T>(work: () => Promise<T>): Promise<T> => {
+    const result = lastWrite.then(() => inTransaction(db, work));
+    lastWrite = result.catch(() => undefined);
+    return result;
+  };
+
+  const segmentRows = (walkId: number) =>
+    db.getAllAsync<SegmentRow>(
+      'SELECT id, started_at, ended_at FROM segments WHERE walk_id = ? ORDER BY started_at, id',
+      [walkId],
+    );
+
+  const readSegments = async (walkId: number): Promise<Segment[]> => {
+    const segments: Segment[] = [];
+    for (const row of await segmentRows(walkId)) {
+      segments.push({
+        startedAt: row.started_at,
+        endedAt: row.ended_at,
+        points: await db.getAllAsync<GeoPoint>(
+          'SELECT time, latitude, longitude, accuracy FROM points WHERE segment_id = ? ORDER BY time',
+          [row.id],
+        ),
+      });
+    }
+    return segments;
+  };
+
+  const toWalk = async (row: WalkRow): Promise<Walk> => ({
+    id: row.id,
+    status: row.status,
+    startedAt: row.started_at,
+    endedAt: row.ended_at,
+    steps:
+      row.steps === null || row.steps_read_at === null
+        ? null
+        : {
+            count: row.steps,
+            sources: JSON.parse(row.steps_sources ?? '[]') as string[],
+            readAt: row.steps_read_at,
+          },
+    segments: await readSegments(row.id),
+  });
+
+  /** Without this, deleted locations could stay behind in the write-ahead log. */
+  const emptyLog = () => db.getAllAsync('PRAGMA wal_checkpoint(TRUNCATE)', []);
+
+  const openSegment = (walkId: number, at: number) =>
+    db.runAsync('INSERT INTO segments (walk_id, started_at) VALUES (?, ?)', [walkId, at]);
+  const closeSegment = (walkId: number, at: number) =>
+    db.runAsync(
+      'UPDATE segments SET ended_at = max(started_at, ?) WHERE walk_id = ? AND ended_at IS NULL',
+      [at, walkId],
+    );
+
+  return {
+    start: (at) =>
+      write(async () => {
+        const { lastInsertRowId } = await db.runAsync(
+          "INSERT INTO walks (status, started_at) VALUES ('recording', ?)",
+          [at],
+        );
+        await openSegment(lastInsertRowId, at);
+        return lastInsertRowId;
+      }),
+
+    pause: (walkId, at) =>
+      write(async () => {
+        await closeSegment(walkId, at);
+        await db.runAsync("UPDATE walks SET status = 'paused' WHERE id = ?", [walkId]);
+      }),
+
+    resume: (walkId, at) =>
+      write(async () => {
+        await openSegment(walkId, at);
+        await db.runAsync("UPDATE walks SET status = 'recording' WHERE id = ?", [walkId]);
+      }),
+
+    finish: (walkId, at) =>
+      write(async () => {
+        await closeSegment(walkId, at);
+        await db.runAsync(
+          `UPDATE walks SET status = 'finished',
+             ended_at = (SELECT max(ended_at) FROM segments WHERE walk_id = walks.id)
+           WHERE id = ?`,
+          [walkId],
+        );
+      }),
+
+    addPoints: (walkId, points) =>
+      write(async () => {
+        const segments = await segmentRows(walkId);
+        const rows: SqlValue[][] = [];
+        for (const point of points) {
+          const owner = segments.findLast(
+            (s) => point.time >= s.started_at && point.time <= (s.ended_at ?? Infinity),
+          );
+          if (owner) {
+            // Phones may report fractions of a millisecond.
+            const time = Math.round(point.time);
+            rows.push([owner.id, time, point.latitude, point.longitude, point.accuracy]);
+          }
+        }
+        for (let i = 0; i < rows.length; i += POINTS_PER_INSERT) {
+          const batch = rows.slice(i, i + POINTS_PER_INSERT);
+          await db.runAsync(
+            `INSERT OR IGNORE INTO points (segment_id, time, latitude, longitude, accuracy)
+             VALUES ${batch.map(() => '(?, ?, ?, ?, ?)').join(', ')}`,
+            batch.flat(),
+          );
+        }
+        // The saved distance no longer matches the points.
+        await db.runAsync('UPDATE walks SET distance_m = NULL WHERE id = ?', [walkId]);
+      }),
+
+    get: async (walkId) => {
+      const row = await db.getFirstAsync<WalkRow>('SELECT * FROM walks WHERE id = ?', [walkId]);
+      return row && toWalk(row);
+    },
+
+    findUnfinished: async () => {
+      const row = await db.getFirstAsync<WalkRow>(
+        "SELECT * FROM walks WHERE status <> 'finished'",
+        [],
+      );
+      return row && toWalk(row);
+    },
+
+    listFinished: async () => {
+      const rows = await db.getAllAsync<WalkRow & { duration_ms: number }>(
+        `SELECT walks.*,
+           (SELECT coalesce(sum(ended_at - started_at), 0) FROM segments WHERE walk_id = walks.id)
+             AS duration_ms
+         FROM walks WHERE status = 'finished' ORDER BY started_at DESC, id DESC`,
+        [],
+      );
+      const summaries = [];
+      for (const row of rows) {
+        let distance = row.distance_m;
+        if (distance === null || row.distance_rules_version !== TRACK_RULES_VERSION) {
+          distance = computeTrack(await readSegments(row.id)).distanceMeters;
+          const values = [distance, TRACK_RULES_VERSION, row.id];
+          await write(() =>
+            db.runAsync(
+              'UPDATE walks SET distance_m = ?, distance_rules_version = ? WHERE id = ?',
+              values,
+            ),
+          );
+        }
+        summaries.push({
+          id: row.id,
+          startedAt: row.started_at,
+          durationMs: row.duration_ms,
+          distanceMeters: distance,
+        });
+      }
+      return summaries;
+    },
+
+    saveSteps: async (walkId, { count, sources, readAt }: StepReading) => {
+      await write(() =>
+        db.runAsync(
+          'UPDATE walks SET steps = ?, steps_sources = ?, steps_read_at = ? WHERE id = ?',
+          [count, JSON.stringify(sources), readAt, walkId],
+        ),
+      );
+    },
+
+    delete: async (walkId) => {
+      await write(() => db.runAsync('DELETE FROM walks WHERE id = ?', [walkId]));
+      await emptyLog();
+    },
+
+    deleteAll: async () => {
+      await write(() => db.runAsync('DELETE FROM walks', []));
+      await emptyLog();
+    },
+  };
+}
