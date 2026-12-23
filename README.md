@@ -90,7 +90,8 @@ npm test
 
 To run your own: create a free key at [account.heigit.org](https://account.heigit.org), deploy the
 `server` folder to Vercel (set it as the project's root directory), and add the key there as the
-environment variable `HEIGIT_API_KEY`. Add a firewall rule that limits requests to `/api/` per IP
+environment variable `HEIGIT_API_KEY`. Vercel's free plan is for personal, non-commercial use only. It
+includes the one rate limit rule needed here. Add a firewall rule that limits requests to `/api/` per IP
 address. Then put the address in `src/suggest/config.ts`.
 
 ## Architecture

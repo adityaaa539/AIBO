@@ -1,6 +1,7 @@
 # Stage 2 plan: Suggest
 
-Status: **approved, in progress.** The key is kept on a small server (decided 2026-12-23).
+Status: **steps 1 to 6 are built and tested on a computer.** Still open: putting the server online, the
+new APK, and testing on a phone. The key is kept on a small server (decided 2026-12-23).
 Docs and terms checked on 2026-12-23. Test results are in [ROUTING-API.md](ROUTING-API.md). The design is in [DESIGN.md](DESIGN.md).
 
 Stage 1 still needs its outdoor tests. A recording bug found there is fixed before Stage 2 work continues.
