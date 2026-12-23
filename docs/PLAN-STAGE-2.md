@@ -13,7 +13,7 @@ Stage 1 still needs its outdoor tests. A recording bug found there is fixed befo
 | Key in `.env` | A key from `.env` would be built into the APK. The provider says public apps must not contain a key: use a server, or let each user enter their own. | See "Decision" below. |
 | Send the start point | The provider's terms forbid sending personal data. An exact home address may count as that. | Round the start to about 100 m, so a loop starts up to about 80 m from you. No name or ID is sent. |
 | Lit streets from OpenStreetMap | ORS has no lighting data. Public Overpass servers ask apps not to depend on them. | Use the ohsome API from the same provider, with the same key. |
-| `green` and `quiet` weightings | Outside Germany they change nothing, and the API returns the same fixed values everywhere. Using them would give made-up reasons. | Do not use them. Measure parks, woods, water and main roads from OpenStreetMap data along each loop. |
+| `green` and `quiet` weightings | In the cities tested outside Germany they changed nothing, and the API returned the same fixed values each time. Using them would give made-up reasons. | Do not use them. Measure parks, woods, water and main roads from OpenStreetMap data along each loop. |
 
 Terms: commercial use is allowed. The free plan allows 2,000 route requests a day and 40 a minute.
 Results are CC BY-SA 4.0 and need the text "© openrouteservice by HeiGIT | Data from OpenStreetMap".

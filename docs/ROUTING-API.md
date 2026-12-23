@@ -19,8 +19,8 @@ Checked on 2026-12-23 with a real key, from public places in 12 cities. ORS vers
   two were about 30 km. Every loop's real length must be checked.
 - `weightings` takes plain numbers, `"green": 1`. The object form in the docs, `{"factor": 1}`, is
   rejected with code 2002.
-- **The green and noise data cannot be used.** Outside Germany every place returned exactly green 10
-  and noise 7, and in the 6 cities compared with and without the weightings the route was the same.
+- **The green and noise data cannot be used.** All 9 cities tested outside Germany returned exactly
+  green 10 and noise 7. In the 5 of them compared with and without the weightings the route was the same.
   These look like defaults for missing data, but the API does not say so. In Heidelberg, Berlin and
   Munich the noise values varied, but green was still almost always 10.
 - Errors: 404 with code 2010 when there is no street near the start, 400 with code 2004 above 100 km,
