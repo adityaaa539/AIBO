@@ -62,8 +62,9 @@ export default function SettingsScreen() {
 
       <Card title="Privacy">
         <Body>
-          Your routes and steps stay on this phone and are not backed up. To draw the map, the app
-          asks OpenFreeMap for the area you are looking at.
+          Your walks and steps stay on this phone and are not backed up. To draw the map, the app
+          asks OpenFreeMap for the area you are looking at. When you search for loops, your start
+          point is sent, rounded to about 100 m.
         </Body>
         <Row>
           <Button

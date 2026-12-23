@@ -3,6 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 import type { GeoPoint } from '@/domain/types';
+import { requestLocation } from '@/location/access';
 
 import type { LocationRecorder } from './types';
 
@@ -25,19 +26,14 @@ const OPTIONS: Location.LocationTaskOptions = {
   showsBackgroundLocationIndicator: true,
 };
 
-const isPrecise = (permission: Location.LocationPermissionResponse) =>
-  permission.android?.accuracy !== 'coarse';
-
 export const expoLocationRecorder: LocationRecorder = {
   async isAllowed() {
     return (await Location.getForegroundPermissionsAsync()).granted;
   },
 
   async prepare() {
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (!permission.granted) return 'denied';
-    if (!isPrecise(permission)) return 'approximate';
-    if (!(await Location.hasServicesEnabledAsync())) return 'switched-off';
+    const problem = await requestLocation();
+    if (problem) return problem;
     if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
       // Recording also works when this is refused. Only the notification is hidden then.
       await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS');

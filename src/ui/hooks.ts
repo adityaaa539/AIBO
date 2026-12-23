@@ -11,6 +11,11 @@ export function useSession(): SessionState {
   return useSyncExternalStore(session.subscribe, session.getState);
 }
 
+export function useChosenLoop() {
+  const { chosenLoop } = useServices();
+  return useSyncExternalStore(chosenLoop.subscribe, chosenLoop.get);
+}
+
 /** The current time, updated every second while `ticking`. */
 export function useNow(ticking: boolean): number {
   const [now, setNow] = useState(Date.now);

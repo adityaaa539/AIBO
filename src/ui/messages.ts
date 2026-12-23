@@ -1,20 +1,25 @@
 import { Alert, Linking } from 'react-native';
 
+import type { CurrentPlace } from '@/location/currentPlace';
 import type { RecorderProblem } from '@/recording/types';
 import type { StepResult } from '@/steps/types';
+import type { SuggestProblem } from '@/suggest/types';
 
-const RECORDER_PROBLEMS: Record<RecorderProblem, [title: string, message: string]> = {
-  denied: ['Location is not allowed', 'Allow location "While using the app" to record a walk.'],
+type LocationTrouble = RecorderProblem | Extract<CurrentPlace, { problem: string }>['problem'];
+
+const LOCATION_PROBLEMS: Record<LocationTrouble, [title: string, message: string]> = {
+  denied: ['Location is not allowed', 'Allow location "While using the app" to record walks and find loops.'],
   approximate: [
     'Precise location is off',
     'With approximate location the route and distance would be wrong. Turn on "Use precise location".',
   ],
   'switched-off': ['Location is switched off', 'Switch on location on your phone and try again.'],
+  'not-found': ['Your place was not found', 'Go outside or near a window and try again.'],
   failed: ['Recording did not start', 'Please try again. Restart the app if this happens again.'],
 };
 
-export function showRecorderProblem(problem: RecorderProblem) {
-  const [title, message] = RECORDER_PROBLEMS[problem];
+export function showLocationProblem(problem: LocationTrouble) {
+  const [title, message] = LOCATION_PROBLEMS[problem];
   const canFixInSettings = problem === 'denied' || problem === 'approximate';
   Alert.alert(title, message, [
     { text: 'OK' },
@@ -36,6 +41,15 @@ export function confirmDelete(title: string, message: string, onConfirm: () => P
     },
   ]);
 }
+
+export const SUGGEST_PROBLEMS: Record<SuggestProblem, string> = {
+  offline: 'No answer. Check your internet connection and try again.',
+  'no-street-nearby': 'No street or path was found near you.',
+  'no-loops': 'No good loop was found here. Try another distance.',
+  busy: 'Too many searches right now. Try again in a minute.',
+  'daily-limit': 'All searches for today are used up. Try again tomorrow.',
+  unavailable: 'Suggestions are not available right now. Try again later.',
+};
 
 /** The number to show, and a sentence that says how far it can be trusted. */
 export function describeSteps(result: StepResult): { value: string; note: string } {

@@ -7,6 +7,7 @@ import TabsLayout from '@/app/(tabs)/_layout';
 import HistoryScreen from '@/app/(tabs)/history';
 import RecordScreen from '@/app/(tabs)/index';
 import SettingsScreen from '@/app/(tabs)/settings';
+import SuggestScreen from '@/app/(tabs)/suggest';
 import WalkScreen from '@/app/walk/[id]';
 import { at } from '@/domain/__tests__/helpers';
 import type { RecorderProblem } from '@/recording/types';
@@ -15,6 +16,8 @@ import type { Services } from '@/services';
 import type { StepAccess } from '@/steps/types';
 import { openTestDatabase } from '@/storage/__tests__/testDatabase';
 import { openWalkRepository } from '@/storage/sqliteWalkRepository';
+import { createChosenLoop } from '@/suggest/chosenLoop';
+import type { SuggestRequest, SuggestResult } from '@/suggest/types';
 
 // Real screens, session and SQLite. Only the phone parts are replaced: GPS, Health Connect, map drawing.
 let mockServices: Services;
@@ -23,8 +26,8 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   const { View } = jest.requireActual('react-native');
   return {
     Map: ({ children }: { children: React.ReactNode }) => <View testID="map">{children}</View>,
-    GeoJSONSource: ({ data }: { data: GeoJSON.Feature<GeoJSON.MultiLineString> }) => (
-      <View testID="route" accessibilityLabel={`${data.geometry.coordinates.flat().length} points`} />
+    GeoJSONSource: ({ id, data }: { id: string; data: GeoJSON.Feature<GeoJSON.MultiLineString> }) => (
+      <View testID={id} accessibilityLabel={`${data.geometry.coordinates.flat().length} points`} />
     ),
     Camera: () => null,
     Layer: () => null,
@@ -38,6 +41,7 @@ const routes = {
   '(tabs)/index': RecordScreen,
   '(tabs)/history': HistoryScreen,
   '(tabs)/settings': SettingsScreen,
+  '(tabs)/suggest': SuggestScreen,
   'walk/[id]': WalkScreen,
 };
 
@@ -47,6 +51,14 @@ const phone = {
   steps: 0,
   sources: [] as string[],
 };
+const place = { latitude: 1.23456, longitude: 2.34567 };
+const suggestion = (distanceMeters: number, reason: string) => ({
+  line: walkPoints().map(({ latitude, longitude }) => ({ latitude, longitude })),
+  distanceMeters,
+  reasons: [reason],
+});
+const suggest = jest.fn<Promise<SuggestResult>, [SuggestRequest]>();
+const find = jest.fn<ReturnType<Services['placeFinder']['find']>, []>();
 let clock: number;
 const user = userEvent.setup();
 const open = (initialUrl = '/') => renderRouter(routes, { initialUrl });
@@ -79,7 +91,15 @@ beforeEach(async () => {
       read: async () => ({ count: phone.steps, sources: phone.sources, readAt: Date.now() }),
       openSettings: () => {},
     },
+    placeFinder: { find },
+    suggester: { suggest },
+    chosenLoop: createChosenLoop(),
   };
+  find.mockReset().mockResolvedValue({ place });
+  suggest.mockReset().mockImplementation(async ({ timeOfDay }) => ({
+    kind: 'loops',
+    loops: [suggestion(3100, `Best ${timeOfDay} loop`), suggestion(2800, 'Second loop')],
+  }));
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -172,4 +192,78 @@ test('shows a readable message when storage cannot be opened', async () => {
   await open();
   expect(await screen.findByText(/disk is full/)).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+});
+
+describe('suggest', () => {
+  test('says what is sent before anything is sent', async () => {
+    await open('/suggest');
+    expect(await screen.findByText(/rounded to about 100 m/)).toBeOnTheScreen();
+    expect(find).not.toHaveBeenCalled();
+    expect(suggest).not.toHaveBeenCalled();
+  });
+
+  test('finds loops for the chosen distance and time', async () => {
+    await open('/suggest');
+    await press('Longer');
+    await press('Evening');
+    await press('Find loops');
+    expect(await screen.findByText('Best evening loop')).toBeOnTheScreen();
+    expect(suggest).toHaveBeenCalledWith({ start: place, distanceMeters: 4000, timeOfDay: 'evening' });
+    expect(screen.getByText('3.10 km')).toBeOnTheScreen();
+    expect(screen.getByText('2.80 km')).toBeOnTheScreen();
+    expect(screen.getByText(/© openrouteservice by HeiGIT/)).toBeOnTheScreen();
+  });
+
+  test('switching the time updates the loops without looking for the place again', async () => {
+    await open('/suggest');
+    await press('Evening');
+    await press('Find loops');
+    await screen.findByText('Best evening loop');
+    await press('Morning');
+    expect(await screen.findByText('Best morning loop')).toBeOnTheScreen();
+    expect(find).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['busy', /in a minute/],
+    ['daily-limit', /tomorrow/],
+    ['offline', /connection/],
+    ['no-street-nearby', /No street/],
+    ['no-loops', /another distance/],
+    ['unavailable', /not available/],
+  ] as const)('explains %s', async (problem, words) => {
+    suggest.mockResolvedValue({ kind: 'problem', problem });
+    await open('/suggest');
+    await press('Find loops');
+    expect(await screen.findByText(words)).toBeOnTheScreen();
+  });
+
+  test('explains missing location access', async () => {
+    find.mockResolvedValue({ problem: 'denied' });
+    await open('/suggest');
+    await press('Find loops');
+    expect(Alert.alert).toHaveBeenCalledWith('Location is not allowed', expect.any(String), expect.any(Array));
+    expect(suggest).not.toHaveBeenCalled();
+  });
+
+  test('a chosen loop is shown while recording and can be removed', async () => {
+    await open('/suggest');
+    await press('Find loops');
+    await user.press(await screen.findByText('Second loop'));
+    await press('Walk this loop');
+    expect(screen).toHavePathname('/');
+    expect(mockServices.chosenLoop.get()?.distanceMeters).toBe(2800);
+    expect(await screen.findByText(/Following a 2.80 km loop/)).toBeOnTheScreen();
+    await press('Remove loop');
+    expect(screen.queryByText(/Following a/)).toBeNull();
+  });
+
+  test('the chosen loop is gone after the walk', async () => {
+    mockServices.chosenLoop.set(suggestion(3100, 'Loop'));
+    await open();
+    await press('Start');
+    await press('Stop');
+    await screen.findByText(/No route to show/);
+    expect(mockServices.chosenLoop.get()).toBeNull();
+  });
 });

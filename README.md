@@ -1,16 +1,19 @@
 # AIBO
 
-An Android app that records walks and jogs: route, distance, time, pace and steps.
-Everything stays on your phone. There is no account and no server.
+An Android app that records walks and jogs: route, distance, time, pace and steps. It also suggests
+loops to walk. Your walks stay on your phone and there are no accounts. A small server is used only
+to find loops.
 
-**Status: Stage 1 (Track).** The code is written and its automated tests pass. The outdoor tests
-[below](#outdoor-tests) still have to be done on a real phone.
+**Status:** Stage 1 (Track) and Stage 2 (Suggest) are written and their automated tests pass. The
+outdoor tests [below](#outdoor-tests) still have to be done on a real phone.
 
-Design: [docs/DESIGN.md](docs/DESIGN.md) · Plan: [docs/PLAN-STAGE-1.md](docs/PLAN-STAGE-1.md)
+Design: [docs/DESIGN.md](docs/DESIGN.md) · Plans:
+[Stage 1](docs/PLAN-STAGE-1.md), [Stage 2](docs/PLAN-STAGE-2.md) · Routing service:
+[docs/ROUTING-API.md](docs/ROUTING-API.md)
 
 ## Set up (Windows)
 
-You need no accounts and no API keys.
+You need no accounts and no API keys to build the app. The [server](#server) needs one key.
 
 1. Install [Node.js](https://nodejs.org) 22.13 or newer.
 2. Install JDK 17, for example [Microsoft OpenJDK 17](https://learn.microsoft.com/java/openjdk/download).
@@ -68,6 +71,28 @@ npm run typecheck
 npm run lint
 ```
 
+## Server
+
+The `server` folder is one Vercel Function, `POST /api/loops`. It holds the HeiGIT key, asks for loops
+and map data, and measures each loop. It stores nothing, and its own log lines contain no locations.
+
+```bash
+cd server
+```
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
+
+To run your own: create a free key at [account.heigit.org](https://account.heigit.org), deploy the
+`server` folder to Vercel (set it as the project's root directory), and add the key there as the
+environment variable `HEIGIT_API_KEY`. Add a firewall rule that limits requests to `/api/` per IP
+address. Then put the address in `src/suggest/config.ts`.
+
 ## Architecture
 
 ```mermaid
@@ -85,9 +110,12 @@ flowchart TD
   Repo --> SQLite[("SQLite on the phone")]
   Source --> HC["Health Connect"]
   Map --> MapLibre["MapLibre + OpenFreeMap"]
+  UI --> Suggester["RouteSuggester<br/>src/suggest"]
+  Suggester -- "rounded start, distance" --> Server["Server<br/>server/"]
+  Server --> HeiGIT["HeiGIT: openrouteservice loops,<br/>OpenStreetMap data"]
 ```
 
-Screens never call a library for location, steps, storage or maps. `src/services.ts` is the one
+Screens never call a library for location, steps, storage, maps or suggestions. `src/services.ts` is the one
 place that picks the implementations.
 
 - **Raw points are kept.** Every GPS point is stored with its accuracy. Distance is calculated from
@@ -97,6 +125,8 @@ place that picks the implementations.
   movements under 8 m. Pauses and gaps over one minute are not joined by a line.
 - **Interrupted walks.** Points are saved as they arrive. If Android closes the app, you can resume,
   finish or discard the walk when you open it again.
+- **Suggestions.** The server measures loops: parks, main roads, lighting. The phone ranks them in
+  `src/suggest/rank.ts`, so switching between Morning and Evening needs no new request.
 - **Database changes** go at the end of the list in `src/storage/migrations.ts`.
 
 ### Permissions
@@ -107,7 +137,7 @@ place that picks the implementations.
 | Foreground service (location) | Keeps recording while the screen is off. |
 | Notifications | Shows that recording is on. Recording also works if you refuse. |
 | Read steps (Health Connect) | Steps during a walk. Nothing else is read or written. |
-| Internet, network state, Wi-Fi state | Map tiles. |
+| Internet, network state, Wi-Fi state | Map tiles and loop suggestions. |
 | Vibrate | Added by the Expo template. AIBO does not use it. |
 
 ## Known limits
@@ -122,6 +152,12 @@ place that picks the implementations.
 - With the screen off, the phone hands over points about once a minute. If Android closes the app,
   the last minute or so can be lost.
 - Movement faster than 25 km/h is not counted, so cycling and driving are not supported.
+- Everyone using the server shares about 250 searches a day and 6 a minute. These are the free limits
+  of the routing service, which also has no uptime guarantee.
+- Lighting is often missing in OpenStreetMap, for example for over 95% of streets in central Delhi and
+  Mumbai. The app then says it is unknown. No suggestion means that a way is safe.
+- A suggested loop is a line on the map. There are no spoken directions, and the loop is forgotten
+  when Android closes the app.
 - Only Android has been built. The iOS version is untested.
 
 ## Outdoor tests
@@ -137,3 +173,5 @@ Fill this in after testing the release version.
 | Force-stop the app during a walk, open it again | Walk can be resumed or finished | |
 | Restart the phone | Saved walks are still there | |
 | Delete one walk, then all walks | They are gone | |
+| Find loops for Morning and Evening | Up to 3 loops with reasons | |
+| Walk one suggested loop | It can be followed | |

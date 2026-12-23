@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { createHandler } from '../src/handler.js';
 import { ServiceError, type LngLat } from '../src/types.js';
-import { at, emptyMap, square } from './helpers.js';
+import { emptyMap, square } from './helpers.js';
 
 const directions: [number, number][] = [
   [0, 0],

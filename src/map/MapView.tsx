@@ -2,23 +2,28 @@ import { Camera, GeoJSONSource, Layer, Map, UserLocation } from '@maplibre/mapli
 import { useMemo, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
-import type { GeoPoint } from '@/domain/types';
+import type { Place } from '@/domain/types';
 
-import { MAP_ATTRIBUTION, MAP_ATTRIBUTION_URL, MAP_STYLE_URL } from './config';
+import { LOOP_ATTRIBUTION, MAP_ATTRIBUTION, MAP_ATTRIBUTION_URL, MAP_STYLE_URL } from './config';
 import { boundsOf, toRouteShape } from './routeShape';
 
 interface Props {
-  lines: GeoPoint[][];
+  lines: Place[][];
+  /** Suggested loops, drawn fainter and under the lines. */
+  loops?: Place[][];
   /** Keep the user in the middle, or show the whole route. Following needs location access. */
   view: 'follow-user' | 'whole-route';
 }
 
 const ROUTE_COLOR = '#E4572E';
+const LOOP_COLOR = '#2F6FDE';
+const NO_LOOPS: Place[][] = [];
 
-export function MapView({ lines, view }: Props) {
+export function MapView({ lines, loops = NO_LOOPS, view }: Props) {
   const [failed, setFailed] = useState(false);
   const shape = useMemo(() => toRouteShape(lines), [lines]);
-  const bounds = useMemo(() => boundsOf(lines), [lines]);
+  const loopShape = useMemo(() => toRouteShape(loops), [loops]);
+  const bounds = useMemo(() => boundsOf([...lines, ...loops]), [lines, loops]);
 
   return (
     <View style={styles.fill}>
@@ -44,6 +49,16 @@ export function MapView({ lines, view }: Props) {
             />
           )
         )}
+        {loops.length > 0 && (
+          <GeoJSONSource id="loops" data={loopShape}>
+            <Layer
+              id="loop-lines"
+              type="line"
+              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+              paint={{ 'line-color': LOOP_COLOR, 'line-width': 5, 'line-opacity': 0.45 }}
+            />
+          </GeoJSONSource>
+        )}
         {lines.length > 0 && (
           <GeoJSONSource id="route" data={shape}>
             <Layer
@@ -64,7 +79,7 @@ export function MapView({ lines, view }: Props) {
         style={styles.attribution}
         onPress={() => void Linking.openURL(MAP_ATTRIBUTION_URL)}
       >
-        {MAP_ATTRIBUTION}
+        {loops.length > 0 ? `${LOOP_ATTRIBUTION} | ${MAP_ATTRIBUTION}` : MAP_ATTRIBUTION}
       </Text>
     </View>
   );

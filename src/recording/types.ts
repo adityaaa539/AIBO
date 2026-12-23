@@ -1,5 +1,7 @@
+import type { LocationProblem } from '@/location/access';
+
 /** Why recording cannot start. */
-export type RecorderProblem = 'denied' | 'approximate' | 'switched-off' | 'failed';
+export type RecorderProblem = LocationProblem | 'failed';
 
 /**
  * Records location while the screen is off. Points are delivered to

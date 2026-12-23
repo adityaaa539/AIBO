@@ -8,14 +8,15 @@ import type { Segment } from '@/domain/types';
 import { MapView } from '@/map/MapView';
 import type { RecorderProblem } from '@/recording/types';
 import { Body, Button, Card, Row, Stat } from '@/ui/components';
-import { useNow, useOnShow, useSession } from '@/ui/hooks';
-import { confirmDelete, showRecorderProblem } from '@/ui/messages';
+import { useChosenLoop, useNow, useOnShow, useSession } from '@/ui/hooks';
+import { confirmDelete, showLocationProblem } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
 
 const NO_SEGMENTS: Segment[] = [];
 
 export default function RecordScreen() {
-  const { session, recorder } = useServices();
+  const { session, recorder, chosenLoop } = useServices();
+  const loop = useChosenLoop();
   const { phase, walk } = useSession();
   const [locationAllowed, setLocationAllowed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -24,6 +25,7 @@ export default function RecordScreen() {
   const checkLocation = async () => setLocationAllowed(await recorder.isAllowed());
   useOnShow(checkLocation);
 
+  const loopLines = useMemo(() => (loop ? [loop.line] : undefined), [loop]);
   const segments = walk?.segments ?? NO_SEGMENTS;
   const { distanceMeters, lines } = useMemo(() => computeTrack(segments), [segments]);
   const lastSegment = segments.at(-1);
@@ -47,11 +49,12 @@ export default function RecordScreen() {
     run(async () => {
       const problem = await action();
       await checkLocation();
-      if (problem) showRecorderProblem(problem);
+      if (problem) showLocationProblem(problem);
     });
   const finish = () =>
     run(async () => {
       const id = await session.finish();
+      chosenLoop.set(null);
       if (id !== null) router.push({ pathname: '/walk/[id]', params: { id: String(id) } });
     });
   const discard = () =>
@@ -61,7 +64,7 @@ export default function RecordScreen() {
     <View style={styles.screen}>
       <View style={styles.map}>
         {locationAllowed ? (
-          <MapView lines={lines} view="follow-user" />
+          <MapView lines={lines} loops={loopLines} view="follow-user" />
         ) : (
           <View style={styles.intro}>
             <Card title="Record a walk">
@@ -82,6 +85,14 @@ export default function RecordScreen() {
               left out.
             </Body>
           </Card>
+        )}
+        {loop && (
+          <View style={styles.loop}>
+            <Body>{`Following a ${formatDistance(loop.distanceMeters)} loop (blue line)`}</Body>
+            <Row>
+              <Button label="Remove loop" kind="plain" onPress={() => chosenLoop.set(null)} />
+            </Row>
+          </View>
         )}
         {walk && (
           <Row>
@@ -123,4 +134,5 @@ const styles = StyleSheet.create({
   map: { flex: 1 },
   intro: { flex: 1, justifyContent: 'center', padding: 16 },
   panel: { padding: 16, gap: 14 },
+  loop: { gap: 8 },
 });

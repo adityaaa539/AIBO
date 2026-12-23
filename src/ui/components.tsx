@@ -8,15 +8,18 @@ interface ButtonProps {
   onPress: () => void;
   kind?: 'primary' | 'plain' | 'danger';
   disabled?: boolean;
+  /** For a button that is one of several choices. */
+  selected?: boolean;
 }
 
-export function Button({ label, onPress, kind = 'primary', disabled = false }: ButtonProps) {
+export function Button({ label, onPress, kind = 'primary', disabled = false, selected }: ButtonProps) {
   const theme = useTheme();
   const filled = kind === 'primary';
   const color = filled ? theme.onPrimary : kind === 'danger' ? theme.danger : theme.text;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
