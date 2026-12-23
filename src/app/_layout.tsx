@@ -18,6 +18,8 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="walk/[id]" options={{ title: 'Walk' }} />
+        <Stack.Screen name="share/[id]" options={{ title: 'Preview' }} />
+        <Stack.Screen name="shared/[id]" options={{ title: 'Shared walk' }} />
       </Stack>
     </ServicesProvider>
   );

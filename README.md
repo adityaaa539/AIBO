@@ -1,12 +1,13 @@
 # AIBO
 
 An Android app that records walks and jogs: route, distance, time, pace and steps. It also suggests
-loops to walk. Your walks stay on your phone and there are no accounts. A small server is used only
-to find loops.
+loops to walk. Your walks stay on your phone unless you share one with friends. An account is optional
+and only needed for friends. A small server is used only to find loops.
 
 **Status:** Stage 1 (Track) and Stage 2 (Suggest) are written and their automated tests pass. The
-outdoor tests [below](#outdoor-tests) still have to be done on a real phone. Stage 3 (Social) is being
-built: hiding start and end, the database rules, signing in and friends are written. Sharing and the leaderboard are not.
+outdoor tests [below](#outdoor-tests) still have to be done on a real phone. Stage 3
+(Social) is written too. Google sign-in works on a real phone; friends, sharing and the leaderboard still
+have to be tried with two people.
 
 Design: [docs/DESIGN.md](docs/DESIGN.md) · Plans:
 [Stage 1](docs/PLAN-STAGE-1.md), [Stage 2](docs/PLAN-STAGE-2.md),
@@ -171,6 +172,9 @@ place that picks the implementations.
   finish or discard the walk when you open it again.
 - **Suggestions.** The server measures loops: parks, main roads, lighting. The phone ranks them in
   `src/suggest/rank.ts`, so switching between Morning and Evening needs no new request.
+- **Sharing.** `src/domain/share.ts` decides what others get: the date, rounded distance and time, and the
+  route without its ends. The preview shows this same data, and nothing else is sent. The hidden circles
+  are saved on the phone and used again, because a new circle for each walk would give the place away.
 - **Database changes** go at the end of the list in `src/storage/migrations.ts`.
 
 ### Permissions
@@ -190,6 +194,12 @@ place that picks the implementations.
 
 - Steps arrive late, because phones write them in batches. For five minutes after a walk the app
   shows them as incomplete. If there is no data it says so.
+- Hiding start and end is not perfect. Someone who knows you may still guess where you live from the
+  rest of a route. Places where you pause in the middle of a walk are not hidden.
+- Distances on the leaderboard come from each person's phone and can be faked. They are updated only when
+  the Friends tab is opened.
+- Before a release on Google Play, apps with accounts also need a privacy policy and a web page where
+  people can ask for deletion.
 - The live step count is an estimate from the phone's step sensor. It stands still while the app is in the
   background and catches up when you open it. After the walk, the number from Health Connect is shown
   instead, so the two can differ.

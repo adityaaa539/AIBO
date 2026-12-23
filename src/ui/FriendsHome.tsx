@@ -2,30 +2,67 @@ import { useState } from 'react';
 import { Alert, Share, StyleSheet, Text } from 'react-native';
 
 import { attempt } from '@/social/attempt';
-import type { Person, SocialProblem } from '@/social/types';
+import type { Person, SharedWalkSummary, SocialProblem, WeekEntry } from '@/social/types';
+import { weekDistance } from '@/social/week';
 
 import { Body, Button, Card, Field, Row } from './components';
 import { useOnShow } from './hooks';
+import { Leaderboard } from './Leaderboard';
 import { ACCOUNT_PROBLEMS } from './messages';
 import { useServices } from './ServicesProvider';
+import { SharedWalkItem } from './SharedWalkItem';
 import { useTheme } from './theme';
 
 /** ABCDEFGHJK is easier to read out as ABCDE-FGHJK. */
 const readable = (code: string) => `${code.slice(0, 5)}-${code.slice(5)}`;
 
-/** Inviting, adding, removing and blocking friends. For a signed-in person. */
-export function FriendsList({ userId }: { userId: string }) {
+interface Social {
+  friends: Person[];
+  blocked: Person[];
+  walks: SharedWalkSummary[];
+  joined: boolean;
+  entries: WeekEntry[];
+}
+
+/** Leaderboard, shared walks and friends. For a signed-in person. */
+export function FriendsHome({ userId }: { userId: string }) {
   const theme = useTheme();
-  const { friends: backend } = useServices();
-  const [people, setPeople] = useState<{ friends: Person[]; blocked: Person[] } | null>(null);
+  const { friends: backend, sharing, repository } = useServices();
+  const [social, setSocial] = useState<Social | null>(null);
   const [problem, setProblem] = useState<SocialProblem | null>(null);
   const [invite, setInvite] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const myWeek = async () => weekDistance(await repository.listFinished());
+  const join = async () => {
+    const { week, distanceMeters } = await myWeek();
+    await sharing.saveWeek(userId, week, distanceMeters);
+  };
+
   const load = async () =>
-    setProblem(await attempt(async () => setPeople(await backend.listPeople(userId))));
+    setProblem(
+      await attempt(async () => {
+        const mine = await myWeek();
+        const [people, walks, firstBoard] = await Promise.all([
+          backend.listPeople(userId),
+          sharing.listSharedWalks(),
+          sharing.readWeek(userId, mine.week),
+        ]);
+        let board = firstBoard;
+        const known = board.entries.find(({ personId }) => personId === userId);
+        // Only someone who joined sends their distance.
+        if (board.joined && known?.distanceMeters !== mine.distanceMeters) {
+          await sharing.saveWeek(userId, mine.week, mine.distanceMeters);
+          board = await sharing.readWeek(userId, mine.week);
+        }
+        setSocial({ ...people, walks, ...board });
+      }),
+    );
   useOnShow(load);
+
+  const nameOf = (id: string) =>
+    id === userId ? 'You' : (social?.friends.find((friend) => friend.id === id)?.name ?? 'Friend');
 
   const run = async (title: string, action: () => Promise<void>) => {
     setBusy(true);
@@ -48,19 +85,40 @@ export function FriendsList({ userId }: { userId: string }) {
 
   return (
     <>
+      {problem && (
+        <Card title="Friends could not be loaded">
+          <Body>{ACCOUNT_PROBLEMS[problem]}</Body>
+          <Row>
+            <Button label="Try again" onPress={() => void load()} />
+          </Row>
+        </Card>
+      )}
+
+      {social && (
+        <Leaderboard
+          joined={social.joined}
+          entries={social.entries}
+          nameOf={nameOf}
+          busy={busy}
+          onJoin={() => void run('Not joined', join)}
+          onLeave={() => void run('Not left', () => sharing.leaveLeaderboard(userId))}
+        />
+      )}
+
+      {social?.walks.length === 0 && (
+        <Card title="Shared walks">
+          <Body>Nothing shared yet. Open a walk in History to share it.</Body>
+        </Card>
+      )}
+      {social?.walks.map((walk) => (
+        <SharedWalkItem key={walk.id} walk={walk} by={nameOf(walk.ownerId)} />
+      ))}
+
       <Card title="Friends">
-        {problem && (
-          <>
-            <Body>{ACCOUNT_PROBLEMS[problem]}</Body>
-            <Row>
-              <Button label="Try again" onPress={() => void load()} />
-            </Row>
-          </>
-        )}
-        {!problem && people?.friends.length === 0 && (
+        {!problem && social?.friends.length === 0 && (
           <Body>No friends yet. Send someone a code, or enter theirs.</Body>
         )}
-        {people?.friends.map((person) => (
+        {social?.friends.map((person) => (
           <Row key={person.id}>
             <Button label={person.name} kind="plain" disabled={busy} onPress={() => choose(person)} />
           </Row>
@@ -113,9 +171,9 @@ export function FriendsList({ userId }: { userId: string }) {
         </Row>
       </Card>
 
-      {people && people.blocked.length > 0 && (
+      {social && social.blocked.length > 0 && (
         <Card title="Blocked">
-          {people.blocked.map(({ id, name }) => (
+          {social.blocked.map(({ id, name }) => (
             <Row key={id}>
               <Button
                 label={`Unblock ${name}`}

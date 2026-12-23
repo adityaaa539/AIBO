@@ -14,6 +14,7 @@ interface WalkRow {
   steps: number | null;
   steps_sources: string | null;
   steps_read_at: number | null;
+  share_id: string | null;
   distance_m: number | null;
   distance_rules_version: number | null;
 }
@@ -75,6 +76,7 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
             sources: JSON.parse(row.steps_sources ?? '[]') as string[],
             readAt: row.steps_read_at,
           },
+    shareId: row.share_id,
     segments: await readSegments(row.id),
   });
 
@@ -202,13 +204,50 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
       );
     },
 
+    newShareId: async (walkId) => {
+      const row = await db.getFirstAsync<{ hex: string }>(
+        'SELECT lower(hex(randomblob(16))) AS hex',
+        [],
+      );
+      const id = row!.hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+      await write(() => db.runAsync('UPDATE walks SET share_id = ? WHERE id = ?', [id, walkId]));
+      return id;
+    },
+
+    listHiddenPlaces: async () => {
+      const rows = await db.getAllAsync<{
+        latitude: number;
+        longitude: number;
+        center_latitude: number;
+        center_longitude: number;
+      }>('SELECT * FROM hidden_places ORDER BY id', []);
+      return rows.map((row) => ({
+        place: { latitude: row.latitude, longitude: row.longitude },
+        center: { latitude: row.center_latitude, longitude: row.center_longitude },
+      }));
+    },
+
+    addHiddenPlaces: (places) =>
+      write(async () => {
+        for (const { place, center } of places) {
+          await db.runAsync(
+            `INSERT INTO hidden_places (latitude, longitude, center_latitude, center_longitude)
+             VALUES (?, ?, ?, ?)`,
+            [place.latitude, place.longitude, center.latitude, center.longitude],
+          );
+        }
+      }),
+
     delete: async (walkId) => {
       await write(() => db.runAsync('DELETE FROM walks WHERE id = ?', [walkId]));
       await emptyLog();
     },
 
     deleteAll: async () => {
-      await write(() => db.runAsync('DELETE FROM walks', []));
+      await write(async () => {
+        await db.runAsync('DELETE FROM walks', []);
+        await db.runAsync('DELETE FROM hidden_places', []);
+      });
       await emptyLog();
     },
   };

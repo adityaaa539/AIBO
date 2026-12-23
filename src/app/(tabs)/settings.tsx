@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet } from 'react-native';
 
 import type { StepAccess } from '@/steps/types';
+import { SocialError } from '@/social/types';
 import { Body, Button, Card, Row } from '@/ui/components';
+import { deleteWithShared } from '@/ui/deleteShared';
 import { useAccount, useOnShow, useSession } from '@/ui/hooks';
 import { ACCOUNT_PROBLEMS, confirmDelete, STEP_ACCESS_NOTES } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
 
 export default function SettingsScreen() {
-  const { repository, steps, account } = useServices();
+  const { repository, steps, account, sharing } = useServices();
   const accountState = useAccount();
   const isSignedIn = accountState.kind !== 'checking' && accountState.kind !== 'signed-out';
   const { phase } = useSession();
@@ -24,11 +26,17 @@ export default function SettingsScreen() {
       Alert.alert('Health Connect did not open', 'Please try again.');
     }
   };
+  const unshareAll = async () => {
+    if (accountState.kind !== 'ready') throw new SocialError('offline');
+    await sharing.unshareAll(accountState.userId);
+  };
   const deleteAll = () =>
     confirmDelete(
       'Delete all walks?',
-      'All routes, times and steps will be deleted from this phone. This cannot be undone.',
-      repository.deleteAll,
+      isSignedIn
+        ? 'All routes, times and steps will be deleted from this phone, and friends will no longer see walks you shared. This cannot be undone.'
+        : 'All routes, times and steps will be deleted from this phone. This cannot be undone.',
+      () => (isSignedIn ? deleteWithShared(unshareAll, repository.deleteAll) : repository.deleteAll()),
     );
 
   const signOut = async () => {
@@ -95,7 +103,8 @@ export default function SettingsScreen() {
         <Body>
           Your walks and steps stay on this phone and are not backed up. To draw the map, the app
           asks OpenFreeMap for the area you are looking at. When you search for loops, your start
-          point is sent, rounded to about 100 m. An account is only needed for friends.
+          point is sent, rounded to about 100 m. With an account, friends see
+          only the walks you share, without start and end, and your weekly distance if you join.
         </Body>
         <Row>
           <Button

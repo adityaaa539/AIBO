@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet } from 'react-native';
 
 import { tidyName, type AccountProblem } from '@/social/account';
 import { Body, Button, Card, Field, Row } from '@/ui/components';
-import { FriendsList } from '@/ui/FriendsList';
+import { FriendsHome } from '@/ui/FriendsHome';
 import { useAccount, useOnShow } from '@/ui/hooks';
 import { ACCOUNT_PROBLEMS } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
@@ -64,8 +64,8 @@ export default function FriendsScreen() {
 
       {state.kind === 'ready' && (
         <>
-          <Body>{`Friends see you as ${state.name}. You share nothing with them yet.`}</Body>
-          <FriendsList userId={state.userId} />
+          <Body>{`Friends see you as ${state.name}.`}</Body>
+          <FriendsHome userId={state.userId} />
         </>
       )}
 

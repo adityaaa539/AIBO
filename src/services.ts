@@ -11,7 +11,7 @@ import { createAccount, type Account } from './social/account';
 import { GOOGLE_WEB_CLIENT_ID, SUPABASE_KEY, SUPABASE_URL } from './social/config';
 import { createGoogleSignIn } from './social/google';
 import { createSupabaseBackend } from './social/supabaseBackend';
-import type { FriendsBackend } from './social/types';
+import type { FriendsBackend, SharingBackend } from './social/types';
 import { pedometer } from './steps/pedometer';
 import { createStepMeter, type StepMeter } from './steps/stepMeter';
 import { stepSource } from './steps/stepSource';
@@ -35,6 +35,7 @@ export interface Services {
   chosenLoop: ChosenLoop;
   account: Account;
   friends: FriendsBackend;
+  sharing: SharingBackend;
 }
 
 async function createServices(): Promise<Services> {
@@ -56,6 +57,7 @@ async function createServices(): Promise<Services> {
       google: createGoogleSignIn(nativeGoogleSignIn, GOOGLE_WEB_CLIENT_ID),
     }),
     friends: social,
+    sharing: social,
   };
 }
 

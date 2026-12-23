@@ -1,3 +1,4 @@
+import type { HiddenPlace } from '@/domain/hideEnds';
 import type { GeoPoint, Segment } from '@/domain/types';
 import type { StepReading } from '@/steps/types';
 
@@ -9,6 +10,8 @@ export interface Walk {
   startedAt: number;
   endedAt: number | null;
   steps: StepReading | null;
+  /** Its id on the server, if it was ever shared. The server knows whether it still is. */
+  shareId: string | null;
   segments: Segment[];
 }
 
@@ -30,7 +33,12 @@ export interface WalkRepository {
   findUnfinished(): Promise<Walk | null>;
   listFinished(): Promise<WalkSummary[]>;
   saveSteps(walkId: number, steps: StepReading): Promise<void>;
+  newShareId(walkId: number): Promise<string>;
+  /** Circles around starts and ends that others must not see. They never leave the phone. */
+  listHiddenPlaces(): Promise<HiddenPlace[]>;
+  addHiddenPlaces(places: HiddenPlace[]): Promise<void>;
   delete(walkId: number): Promise<void>;
+  /** Also forgets the hidden places. */
   deleteAll(): Promise<void>;
 }
 

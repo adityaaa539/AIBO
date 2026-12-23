@@ -1,7 +1,7 @@
 # Stage 3 plan: Social
 
-Status: **approved on 2026-12-23** with Google sign-in and Supabase. Steps 1 to 5 are written, steps 4
-and 5 still have to be tried on phones. The app does not share walks yet. Checked on 2026-12-23. The design is in [DESIGN.md](DESIGN.md).
+Status: **approved on 2026-12-23** with Google sign-in and Supabase. All steps are written. Signing in
+works on a phone; friends, sharing and the leaderboard still have to be tried with two people. Checked on 2026-12-23. The design is in [DESIGN.md](DESIGN.md).
 
 The outdoor tests of Stage 1 are still open. A recording bug found there is fixed first. Shared
 distances and leaderboards are only as good as the recording.
@@ -23,8 +23,8 @@ distances and leaderboards are only as good as the recording.
 | --- | --- | --- |
 | Display name and account ID | When you sign in | You and your friends |
 | Email address, name and picture link from Google | When you sign in | Only the sign-in service. Never shown to friends. |
-| Distance, time, date and shortened route of a walk | Only when you share that walk | Your friends |
-| Total distance of the week | Only with the leaderboard switched on | Your friends |
+| Distance (to 100 m), time (to the minute), date and shortened route of a walk | Only when you share that walk | Your friends |
+| Total distance of the week, to 100 m | Only with the leaderboard switched on | Your friends |
 | Exact GPS points, times of day, steps, unshared walks | Never | Nobody |
 
 **Start and end are hidden.** The phone cuts away everything within at least 200 m of the start and the
@@ -72,7 +72,7 @@ Walks stay in SQLite on the phone. The server only gets copies of what was share
 
 ## Steps
 
-Written: 1 to 5.
+Written: all.
 
 1. Own signing key, new APK, install once from scratch.
 2. Hiding start and end, tests first.

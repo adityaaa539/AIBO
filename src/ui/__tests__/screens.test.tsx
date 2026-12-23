@@ -9,6 +9,8 @@ import HistoryScreen from '@/app/(tabs)/history';
 import RecordScreen from '@/app/(tabs)/index';
 import SettingsScreen from '@/app/(tabs)/settings';
 import SuggestScreen from '@/app/(tabs)/suggest';
+import ShareScreen from '@/app/share/[id]';
+import SharedWalkScreen from '@/app/shared/[id]';
 import WalkScreen from '@/app/walk/[id]';
 import { at } from '@/domain/__tests__/helpers';
 import type { RecorderProblem } from '@/recording/types';
@@ -16,7 +18,7 @@ import { createWalkSession } from '@/recording/walkSession';
 import type { Services } from '@/services';
 import type { LiveStepsAccess } from '@/steps/liveSteps';
 import { createAccount } from '@/social/account';
-import { SocialError, type GoogleResult, type Person } from '@/social/types';
+import { SocialError, type GoogleResult, type Person, type SharedWalk, type WeekEntry } from '@/social/types';
 import { createStepMeter } from '@/steps/stepMeter';
 import type { StepAccess } from '@/steps/types';
 import { openTestDatabase } from '@/storage/__tests__/testDatabase';
@@ -49,6 +51,8 @@ const routes = {
   '(tabs)/settings': SettingsScreen,
   '(tabs)/suggest': SuggestScreen,
   'walk/[id]': WalkScreen,
+  'share/[id]': ShareScreen,
+  'shared/[id]': SharedWalkScreen,
 };
 
 const phone = {
@@ -68,6 +72,8 @@ const online = {
   google: TOKEN as GoogleResult,
   friends: [] as Person[],
   blocked: [] as Person[],
+  walks: [] as SharedWalk[],
+  week: [] as WeekEntry[],
 };
 const move = (id: string, from: Person[], to?: Person[]) => {
   const [person] = from.splice(from.findIndex((p) => p.id === id), 1);
@@ -99,7 +105,7 @@ const walkPoints = () => Array.from({ length: 25 }, (_, i) => at(i * 3, (i * 100
 beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   Object.assign(phone, { problem: null, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
-  Object.assign(online, { reachable: true, userId: null, name: null, google: TOKEN, friends: [], blocked: [] });
+  Object.assign(online, { reachable: true, userId: null, name: null, google: TOKEN, friends: [], blocked: [], walks: [], week: [] });
   clock = 0;
   const repository = await openWalkRepository(openTestDatabase());
   const recorder = {
@@ -141,6 +147,20 @@ beforeEach(async () => {
       removeFriend: (_me, id) => answer(() => move(id, online.friends)),
       block: (id) => answer(() => move(id, online.friends, online.blocked)),
       unblock: (id) => answer(() => move(id, online.blocked)),
+    },
+    sharing: {
+      shareWalk: (ownerId, id, route) => answer(() => void online.walks.push({ ...route, id, ownerId })),
+      listSharedWalks: () => answer(() => [...online.walks]),
+      getSharedWalk: (id) => answer(() => online.walks.find((w) => w.id === id) ?? null),
+      unshareWalk: (id) => answer(() => void (online.walks = online.walks.filter((w) => w.id !== id))),
+      unshareAll: (me) => answer(() => void (online.walks = online.walks.filter((w) => w.ownerId !== me))),
+      readWeek: (me) =>
+        answer(() => ({ joined: online.week.some((e) => e.personId === me), entries: [...online.week] })),
+      saveWeek: (me, _week, distanceMeters) =>
+        answer(() => {
+          online.week = [...online.week.filter((e) => e.personId !== me), { personId: me, distanceMeters }];
+        }),
+      leaveLeaderboard: (me) => answer(() => void (online.week = online.week.filter((e) => e.personId !== me))),
     },
     account: createAccount({
       google: { signIn: async () => online.google, signOut: async () => {} },
@@ -479,5 +499,179 @@ describe('friends', () => {
     await open('/friends');
     expect(await screen.findByText(/Check your internet connection/)).toBeOnTheScreen();
     expect(screen.queryByText(/No friends yet/)).toBeNull();
+  });
+});
+
+/** 3 km north in 36 minutes. */
+const saveLongWalk = async (start = Date.now()) => {
+  const id = await mockServices.repository.start(start);
+  const points = Array.from({ length: 215 }, (_, i) => ({ ...at(0, i * 14), time: start + i * 10_000 }));
+  await mockServices.repository.addPoints(id, points);
+  await mockServices.repository.finish(id, start + 214 * 10_000);
+  return id;
+};
+const bensWalk: SharedWalk = {
+  id: 'bens-walk',
+  ownerId: 'ben',
+  walkedOn: '2026-12-20',
+  distanceMeters: 4200,
+  durationSeconds: 3000,
+  lines: [[{ latitude: 1, longitude: 2 }, { latitude: 1.1, longitude: 2.1 }]],
+};
+
+describe('sharing', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    Object.assign(online, { userId: 'me', name: 'Asha', friends: [{ id: 'ben', name: 'Ben' }] });
+  });
+
+  test('shows a preview, sends exactly that, and can be undone', async () => {
+    const id = await saveLongWalk();
+    await open(`/walk/${id}`);
+    await press('Share with friends');
+    const preview = await screen.findByLabelText(/^\d+ points$/);
+    expect(online.walks).toEqual([]);
+    await press('Share');
+    expect(online.walks).toHaveLength(1);
+    const [sent] = online.walks;
+    expect(preview.props.accessibilityLabel).toBe(`${sent.lines.flat().length} points`);
+    expect(sent.lines.flat().length).toBeLessThan(180);
+    expect(sent).toMatchObject({ ownerId: 'me', distanceMeters: 3000 });
+    expect(await mockServices.repository.listHiddenPlaces()).toHaveLength(2);
+
+    expect(screen).toHavePathname(`/walk/${id}`);
+    await press('Stop sharing');
+    expect(online.walks).toEqual([]);
+    expect(await screen.findByRole('button', { name: 'Share with friends' })).toBeOnTheScreen();
+  });
+
+  test('says when only numbers are shared', async () => {
+    const id = await saveWalk();
+    await open(`/share/${id}`);
+    expect(await screen.findByText(/too short/)).toBeOnTheScreen();
+    await press('Share');
+    expect(online.walks[0].lines).toEqual([]);
+  });
+
+  test('a failed try can be repeated without a second copy or second circles', async () => {
+    const id = await saveLongWalk();
+    await open(`/share/${id}`);
+    online.reachable = false;
+    await press('Share');
+    expect(Alert.alert).toHaveBeenCalledWith('Not shared', expect.stringMatching(/connection/));
+    const firstId = (await mockServices.repository.get(id))?.shareId;
+    online.reachable = true;
+    await press('Share');
+    expect(online.walks.map((w) => w.id)).toEqual([firstId]);
+    expect(await mockServices.repository.listHiddenPlaces()).toHaveLength(2);
+  });
+
+  test('asks to sign in first', async () => {
+    online.userId = null;
+    await open(`/share/${await saveLongWalk()}`);
+    await press('Go to Friends');
+    expect(screen).toHavePathname('/friends');
+  });
+
+  test('deleting a shared walk also removes it for friends', async () => {
+    const id = await saveLongWalk();
+    await mockServices.sharing.shareWalk('me', await mockServices.repository.newShareId(id), bensWalk);
+    await open(`/walk/${id}`);
+    await screen.findByRole('button', { name: 'Stop sharing' });
+    online.reachable = false;
+    await press('Delete walk');
+    await confirmAlert();
+    expect(await mockServices.repository.get(id)).not.toBeNull();
+    expect(jest.mocked(Alert.alert).mock.lastCall?.[0]).toMatch(/still see/);
+    online.reachable = true;
+    await press('Delete walk');
+    await confirmAlert();
+    expect(online.walks).toEqual([]);
+    expect(await mockServices.repository.get(id)).toBeNull();
+  });
+
+  test('without a connection a shared walk can be deleted on the phone only', async () => {
+    const id = await saveLongWalk();
+    await mockServices.repository.newShareId(id);
+    online.reachable = false;
+    await open(`/walk/${id}`);
+    await press('Delete walk');
+    await confirmAlert();
+    expect(await mockServices.repository.get(id)).not.toBeNull();
+    await confirmAlert('Delete here only');
+    expect(await mockServices.repository.get(id)).toBeNull();
+  });
+
+  test('deleting all walks also removes what I shared, not what friends shared', async () => {
+    await saveLongWalk();
+    online.walks = [{ ...bensWalk, id: 'mine', ownerId: 'me' }, bensWalk];
+    await open('/settings');
+    await screen.findByRole('button', { name: 'Sign out' });
+    await press('Delete all walks');
+    await confirmAlert();
+    expect(online.walks).toEqual([bensWalk]);
+    expect(await mockServices.repository.listFinished()).toEqual([]);
+  });
+
+  test('shows what friends shared', async () => {
+    online.walks = [bensWalk];
+    await open('/friends');
+    await user.press(await screen.findByText(/^Ben ·/));
+    expect(screen).toHavePathname('/shared/bens-walk');
+    expect(await screen.findByLabelText('2 points')).toBeOnTheScreen();
+    expect(screen.getByText('4.20 km')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Stop sharing' })).toBeNull();
+  });
+
+  test('stops sharing one of my walks from the Friends tab', async () => {
+    online.walks = [{ ...bensWalk, id: 'mine', ownerId: 'me' }];
+    await open('/friends');
+    await user.press(await screen.findByText(/^You ·/));
+    await press('Stop sharing');
+    expect(online.walks).toEqual([]);
+    expect(screen).toHavePathname('/friends');
+  });
+
+  test('a walk that is no longer shared', async () => {
+    await open('/shared/gone');
+    expect(await screen.findByText(/no longer shared/)).toBeOnTheScreen();
+  });
+});
+
+describe('leaderboard', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    Object.assign(online, {
+      userId: 'me',
+      name: 'Asha',
+      friends: [{ id: 'ben', name: 'Ben' }],
+      week: [{ personId: 'ben', distanceMeters: 5000 }],
+    });
+  });
+
+  test('sends nothing before joining', async () => {
+    await saveLongWalk();
+    await open('/friends');
+    expect(await screen.findByText('1. Ben')).toBeOnTheScreen();
+    expect(online.week).toHaveLength(1);
+  });
+
+  test('joining shares my week, leaving removes it', async () => {
+    await saveLongWalk();
+    await open('/friends');
+    await press('Join leaderboard');
+    expect(await screen.findByText('2. You')).toBeOnTheScreen();
+    expect(online.week).toContainEqual({ personId: 'me', distanceMeters: 3000 });
+    await press('Leave leaderboard');
+    expect(await screen.findByRole('button', { name: 'Join leaderboard' })).toBeOnTheScreen();
+    expect(online.week).toEqual([{ personId: 'ben', distanceMeters: 5000 }]);
+  });
+
+  test('brings my distance up to date when Friends is opened', async () => {
+    await saveLongWalk();
+    online.week = [{ personId: 'me', distanceMeters: 100 }];
+    await open('/friends');
+    expect(await screen.findByText('3.00 km')).toBeOnTheScreen();
+    expect(online.week).toEqual([{ personId: 'me', distanceMeters: 3000 }]);
   });
 });

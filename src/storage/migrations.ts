@@ -38,6 +38,17 @@ export const MIGRATIONS: Migration[] = [
     PRIMARY KEY (segment_id, time)
   ) WITHOUT ROWID;
   `,
+  `
+  ALTER TABLE walks ADD COLUMN share_id TEXT;
+
+  CREATE TABLE hidden_places (
+    id INTEGER PRIMARY KEY,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    center_latitude REAL NOT NULL,
+    center_longitude REAL NOT NULL
+  );
+  `,
 ];
 
 export async function inTransaction<T>(db: SqlDatabase, work: () => Promise<T>): Promise<T> {

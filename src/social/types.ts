@@ -1,3 +1,5 @@
+import type { SharedRoute } from '@/domain/share';
+
 export type SocialProblem = 'offline' | 'failed' | 'invite-not-valid';
 
 /** Thrown by a SocialBackend. */
@@ -49,4 +51,32 @@ export interface FriendsBackend {
   /** Also ends the friendship. */
   block(personId: string): Promise<void>;
   unblock(personId: string): Promise<void>;
+}
+
+export interface SharedWalkSummary extends Omit<SharedRoute, 'lines'> {
+  id: string;
+  ownerId: string;
+}
+export type SharedWalk = SharedWalkSummary & SharedRoute;
+
+/** Each function throws a SocialError when it does not work. */
+export interface SharingBackend {
+  shareWalk(userId: string, id: string, route: SharedRoute): Promise<void>;
+  /** The latest walks of friends and me. */
+  listSharedWalks(): Promise<SharedWalkSummary[]>;
+  /** Null when it is no longer shared. */
+  getSharedWalk(id: string): Promise<SharedWalk | null>;
+  unshareWalk(id: string): Promise<void>;
+  unshareAll(userId: string): Promise<void>;
+
+  /** `week` is the date of its Monday. Entries are sorted, the longest distance first. */
+  readWeek(userId: string, week: string): Promise<{ joined: boolean; entries: WeekEntry[] }>;
+  /** Joins the leaderboard, or updates my distance. */
+  saveWeek(userId: string, week: string, distanceMeters: number): Promise<void>;
+  leaveLeaderboard(userId: string): Promise<void>;
+}
+
+export interface WeekEntry {
+  personId: string;
+  distanceMeters: number;
 }

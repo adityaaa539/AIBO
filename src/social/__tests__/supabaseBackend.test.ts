@@ -163,3 +163,90 @@ describe('friends', () => {
     });
   });
 });
+
+describe('shared walks', () => {
+  const lines = [[{ latitude: 28.5, longitude: 77.1 }, { latitude: 28.6, longitude: 77.2 }]];
+  const row = { id: 'walk', owner: 'me', walked_on: '2026-12-23', distance_m: 2500, duration_s: 1800 };
+  const walk = { id: 'walk', ownerId: 'me', walkedOn: '2026-12-23', distanceMeters: 2500, durationSeconds: 1800 };
+
+  test('sends exactly the prepared walk', async () => {
+    const { backend, requests } = setup({ '/rest/v1/shared_walks': { status: 201, body: null } });
+    await backend.shareWalk('me', 'walk', { walkedOn: '2026-12-23', distanceMeters: 2500, durationSeconds: 1800, lines });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ method: 'POST' });
+    expect(requests[0].body).toEqual({ ...row, route: [[[77.1, 28.5], [77.2, 28.6]]] });
+  });
+
+  test('sending the same walk again after a lost answer is fine', async () => {
+    const { backend } = setup({ '/rest/v1/shared_walks': { status: 409, body: { code: '23505', message: 'duplicate key' } } });
+    await backend.shareWalk('me', 'walk', { walkedOn: '2026-12-23', distanceMeters: 1, durationSeconds: 1, lines: [] });
+  });
+
+  test('lists the latest walks without their routes', async () => {
+    const { backend, requests } = setup({ '/rest/v1/shared_walks?select': { body: [row] } });
+    expect(await backend.listSharedWalks()).toEqual([walk]);
+    expect(requests[0].path).not.toContain('route');
+    expect(requests[0].path).toContain('order=walked_on.desc');
+    expect(requests[0].path).toContain('limit=50');
+  });
+
+  test('opens one walk with its route', async () => {
+    const { backend } = setup({
+      '/rest/v1/shared_walks?select': { body: [{ ...row, route: [[[77.1, 28.5], [77.2, 28.6]]] }] },
+    });
+    expect(await backend.getSharedWalk('walk')).toEqual({ ...walk, lines });
+  });
+
+  test('a walk that is no longer shared', async () => {
+    const { backend } = setup({ '/rest/v1/shared_walks?select': { body: [] } });
+    expect(await backend.getSharedWalk('walk')).toBeNull();
+  });
+
+  test('stops sharing one walk, or all of mine', async () => {
+    const { backend, requests } = setup({ '/rest/v1/shared_walks': { status: 204 } });
+    await backend.unshareWalk('walk');
+    await backend.unshareAll('me');
+    expect(requests.map(({ method, path }) => [method, path])).toEqual([
+      ['DELETE', '/rest/v1/shared_walks?id=eq.walk'],
+      ['DELETE', '/rest/v1/shared_walks?owner=eq.me'],
+    ]);
+  });
+});
+
+describe('leaderboard', () => {
+  test('shows this week, and whether I take part', async () => {
+    const { backend } = setup({
+      '/rest/v1/weekly_distances?select': {
+        body: [
+          { owner: 'me', week_start: '2026-12-14', distance_m: 9000 },
+          { owner: 'ben', week_start: '2026-12-21', distance_m: 5000 },
+          { owner: 'zoe', week_start: '2026-12-21', distance_m: 7000 },
+        ],
+      },
+    });
+    expect(await backend.readWeek('me', '2026-12-21')).toEqual({
+      joined: true,
+      entries: [{ personId: 'zoe', distanceMeters: 7000 }, { personId: 'ben', distanceMeters: 5000 }],
+    });
+    expect((await backend.readWeek('eve', '2026-12-21')).joined).toBe(false);
+  });
+
+  test('saves only the current week', async () => {
+    const { backend, requests } = setup({ '/rest/v1/weekly_distances': { status: 204 } });
+    await backend.saveWeek('me', '2026-12-21', 5200);
+    expect(requests[0]).toMatchObject({
+      method: 'POST',
+      body: { owner: 'me', week_start: '2026-12-21', distance_m: 5200 },
+    });
+    expect(requests[1]).toMatchObject({
+      method: 'DELETE',
+      path: '/rest/v1/weekly_distances?owner=eq.me&week_start=neq.2026-12-21',
+    });
+  });
+
+  test('leaving removes my numbers', async () => {
+    const { backend, requests } = setup({ '/rest/v1/weekly_distances': { status: 204 } });
+    await backend.leaveLeaderboard('me');
+    expect(requests[0]).toMatchObject({ method: 'DELETE', path: '/rest/v1/weekly_distances?owner=eq.me' });
+  });
+});

@@ -1,6 +1,14 @@
 import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
 
-import { SocialError, type FriendsBackend, type SocialBackend } from './types';
+import type { Place } from '@/domain/types';
+
+import {
+  SocialError,
+  type FriendsBackend,
+  type SharedWalkSummary,
+  type SharingBackend,
+  type SocialBackend,
+} from './types';
 
 interface Options {
   url: string;
@@ -26,7 +34,25 @@ function checkData({ error, status }: { error: unknown; status: number }) {
   throw new SocialError(status === 0 ? 'offline' : isInvite ? 'invite-not-valid' : 'failed', error);
 }
 
-export function createSupabaseBackend({ url, key, storage, fetch }: Options): SocialBackend & FriendsBackend {
+interface SharedWalkRow {
+  id: string;
+  owner: string;
+  walked_on: string;
+  distance_m: number;
+  duration_s: number;
+}
+const UNIQUE_VIOLATION = '23505';
+const SUMMARY_COLUMNS = 'id, owner, walked_on, distance_m, duration_s';
+const toSummary = (row: SharedWalkRow): SharedWalkSummary => ({
+  id: row.id,
+  ownerId: row.owner,
+  walkedOn: row.walked_on,
+  distanceMeters: row.distance_m,
+  durationSeconds: row.duration_s,
+});
+const toPlace = ([longitude, latitude]: [number, number]): Place => ({ latitude, longitude });
+
+export function createSupabaseBackend({ url, key, storage, fetch }: Options): SocialBackend & FriendsBackend & SharingBackend {
   const client = createClient(url, key, {
     auth: {
       storage,
@@ -112,6 +138,75 @@ export function createSupabaseBackend({ url, key, storage, fetch }: Options): So
 
     async unblock(personId) {
       checkData(await client.from('blocks').delete().eq('blocked', personId));
+    },
+
+    async shareWalk(userId, id, { walkedOn, distanceMeters, durationSeconds, lines }) {
+      const result = await client.from('shared_walks').insert({
+        id,
+        owner: userId,
+        walked_on: walkedOn,
+        distance_m: distanceMeters,
+        duration_s: durationSeconds,
+        route: lines.map((line) => line.map(({ latitude, longitude }) => [longitude, latitude])),
+      });
+      // The id is random, so if it exists already, the answer to an earlier try got lost.
+      if (result.error?.code !== UNIQUE_VIOLATION) checkData(result);
+    },
+
+    async listSharedWalks() {
+      const result = await client
+        .from('shared_walks')
+        .select(SUMMARY_COLUMNS)
+        .order('walked_on', { ascending: false })
+        .limit(50);
+      checkData(result);
+      return (result.data ?? []).map((row) => toSummary(row as SharedWalkRow));
+    },
+
+    async getSharedWalk(id) {
+      const result = await client
+        .from('shared_walks')
+        .select(`${SUMMARY_COLUMNS}, route`)
+        .eq('id', id)
+        .maybeSingle();
+      checkData(result);
+      if (!result.data) return null;
+      const row = result.data as SharedWalkRow & { route: [number, number][][] };
+      return { ...toSummary(row), lines: row.route.map((line) => line.map(toPlace)) };
+    },
+
+    async unshareWalk(id) {
+      checkData(await client.from('shared_walks').delete().eq('id', id));
+    },
+
+    async unshareAll(userId) {
+      checkData(await client.from('shared_walks').delete().eq('owner', userId));
+    },
+
+    async readWeek(userId, week) {
+      // Everyone has at most a few rows here, because old weeks are removed.
+      const result = await client.from('weekly_distances').select('owner, week_start, distance_m');
+      checkData(result);
+      const rows = result.data ?? [];
+      return {
+        joined: rows.some((row) => row.owner === userId),
+        entries: rows
+          .filter((row) => row.week_start === week)
+          .map((row) => ({ personId: row.owner as string, distanceMeters: row.distance_m as number }))
+          .sort((a, b) => b.distanceMeters - a.distanceMeters),
+      };
+    },
+
+    async saveWeek(userId, week, distanceMeters) {
+      const row = { owner: userId, week_start: week, distance_m: distanceMeters };
+      checkData(await client.from('weekly_distances').upsert(row));
+      checkData(
+        await client.from('weekly_distances').delete().eq('owner', userId).neq('week_start', week),
+      );
+    },
+
+    async leaveLeaderboard(userId) {
+      checkData(await client.from('weekly_distances').delete().eq('owner', userId));
     },
   };
 }

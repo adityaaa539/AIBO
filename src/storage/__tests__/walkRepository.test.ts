@@ -29,6 +29,7 @@ test('keeps a walk with its pause and raw points', async () => {
     startedAt: 0,
     endedAt: 70_000,
     steps: null,
+    shareId: null,
     segments: [
       { startedAt: 0, endedAt: 10_000, points: [at(1, 0), at(4, 4)] },
       { startedAt: 60_000, endedAt: 70_000, points: [at(61, 50, 3, null)] },
@@ -171,4 +172,30 @@ test('deleting everything leaves no location data', async () => {
   await repo.finish(id, 5000);
   await repo.deleteAll();
   for (const table of ['walks', 'segments', 'points']) expect(await count(db, table)).toBe(0);
+});
+
+describe('sharing', () => {
+  const home = { latitude: 1.2, longitude: 3.4 };
+  const hidden = { place: home, center: { latitude: 1.2001, longitude: 3.4001 } };
+
+  test('gives a walk a new random id each time it is shared', async () => {
+    const { repo } = await setup();
+    const id = await repo.start(0);
+    const first = await repo.newShareId(id);
+    expect(first).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    expect((await repo.get(id))?.shareId).toBe(first);
+    const second = await repo.newShareId(id);
+    expect(second).not.toBe(first);
+    expect((await repo.get(id))?.shareId).toBe(second);
+  });
+
+  test('remembers hidden places, and forgets them with all walks', async () => {
+    const { db, repo } = await setup();
+    expect(await repo.listHiddenPlaces()).toEqual([]);
+    await repo.addHiddenPlaces([hidden]);
+    await repo.addHiddenPlaces([]);
+    expect(await repo.listHiddenPlaces()).toEqual([hidden]);
+    await repo.deleteAll();
+    expect(await count(db, 'hidden_places')).toBe(0);
+  });
 });
