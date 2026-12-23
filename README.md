@@ -107,6 +107,9 @@ flowchart TD
   UI --> Domain["Distance, pace, time<br/>src/domain"]
   Session --> Recorder["LocationRecorder"]
   Session --> Repo
+  UI --> Meter["StepMeter<br/>live, during a walk"]
+  Meter --> Session
+  Meter --> Sensor["Phone step sensor<br/>expo-sensors"]
   WalkSteps --> Source["StepSource"]
   Recorder --> Location["expo-location<br/>foreground service"]
   Location -- "points, also without a screen" --> Session
@@ -139,7 +142,8 @@ place that picks the implementations.
 | Precise location, while using the app | Route and distance. Background location is not requested. |
 | Foreground service (location) | Keeps recording while the screen is off. |
 | Notifications | Shows that recording is on. Recording also works if you refuse. |
-| Read steps (Health Connect) | Steps during a walk. Nothing else is read or written. |
+| Read steps (Health Connect) | Steps today and during a walk. Nothing else is read or written. |
+| Physical activity | Live step count during a walk. Recording also works if you refuse. |
 | Internet, network state, Wi-Fi state | Map tiles and loop suggestions. |
 | Vibrate | Added by the Expo template. AIBO does not use it. |
 
@@ -147,6 +151,9 @@ place that picks the implementations.
 
 - Steps arrive late, because phones write them in batches. For five minutes after a walk the app
   shows them as incomplete. If there is no data it says so.
+- The live step count is an estimate from the phone's step sensor. It stands still while the app is in the
+  background and catches up when you open it. After the walk, the number from Health Connect is shown
+  instead, so the two can differ.
 - Steps cover the whole walk from start to finish, including pauses.
 - The map needs internet. OpenFreeMap is free but has no uptime guarantee, and it sees which area
   you look at. Recording works offline.
@@ -169,10 +176,11 @@ Fill this in after testing the release version.
 
 | Test | Goal | Result |
 | --- | --- | --- |
-| Phone and Android version | | |
+| Phone and Android version | | OnePlus 13s, Android 17 |
 | Walk 20 minutes with the screen off | Whole route visible afterwards | |
 | Walk a route of known length | Distance within 5% | |
 | Count 500 steps by hand during a walk, read the app 10 minutes later | Note the difference | |
+| Compare the live step count with the same 500 steps | Note the difference | |
 | Force-stop the app during a walk, open it again | Walk can be resumed or finished | |
 | Restart the phone | Saved walks are still there | |
 | Delete one walk, then all walks | They are gone | |

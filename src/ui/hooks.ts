@@ -16,6 +16,11 @@ export function useChosenLoop() {
   return useSyncExternalStore(chosenLoop.subscribe, chosenLoop.get);
 }
 
+export function useStepMeter() {
+  const { stepMeter } = useServices();
+  return useSyncExternalStore(stepMeter.subscribe, stepMeter.getState);
+}
+
 /** The current time, updated every second while `ticking`. */
 export function useNow(ticking: boolean): number {
   const [now, setNow] = useState(Date.now);

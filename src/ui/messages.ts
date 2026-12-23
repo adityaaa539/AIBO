@@ -2,6 +2,7 @@ import { Alert, Linking } from 'react-native';
 
 import type { CurrentPlace } from '@/location/currentPlace';
 import type { RecorderProblem } from '@/recording/types';
+import type { StepMeterState } from '@/steps/stepMeter';
 import type { StepResult } from '@/steps/types';
 import type { SuggestProblem } from '@/suggest/types';
 
@@ -73,6 +74,43 @@ export function describeSteps(result: StepResult): { value: string; note: string
       return { value: '–', note: 'Steps could not be read. Open this walk again to retry.' };
     case 'no-access':
       return { value: '–', note: STEP_ACCESS_NOTES[result.access] };
+  }
+}
+
+interface MeterReading {
+  count: number | null;
+  note?: string;
+}
+
+export function describeTodaySteps(result: StepResult | null): MeterReading {
+  switch (result?.kind) {
+    case undefined:
+      return { count: null };
+    case 'ready':
+      return { count: result.count, note: 'From Health Connect. Can be a few minutes behind.' };
+    case 'waiting':
+    case 'no-data':
+      return { count: null, note: 'Health Connect has no steps for today yet.' };
+    case 'failed':
+      return { count: null, note: 'Steps could not be read.' };
+    case 'no-access':
+      return { count: null, note: STEP_ACCESS_NOTES[result.access] };
+  }
+}
+
+export function describeLiveSteps(state: StepMeterState): MeterReading {
+  const later = 'Steps appear after the walk.';
+  switch (state.kind) {
+    case 'off':
+      return { count: null };
+    case 'counting':
+      return { count: state.count, note: 'Live estimate from your phone’s step sensor.' };
+    case 'lost':
+      return { count: null, note: `The app was closed, so the live count is incomplete. ${later}` };
+    case 'refused':
+      return { count: null, note: `To count live, allow “Physical activity” in the app settings. ${later}` };
+    case 'unavailable':
+      return { count: null, note: `This phone has no live step count. ${later}` };
   }
 }
 

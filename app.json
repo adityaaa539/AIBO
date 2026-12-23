@@ -34,6 +34,10 @@
           "isAndroidBackgroundLocationEnabled": false
         }
       ],
+      [
+        "expo-sensors",
+        { "motionPermission": "AIBO counts your steps while you record a walk." }
+      ],
       "@maplibre/maplibre-react-native",
       "react-native-health-connect",
       ["expo-build-properties", { "android": { "minSdkVersion": 26 } }]

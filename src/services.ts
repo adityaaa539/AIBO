@@ -4,6 +4,8 @@ import { expoPlaceFinder, type PlaceFinder } from './location/currentPlace';
 import { expoLocationRecorder, handleRecordedPoints } from './recording/expoLocationRecorder';
 import type { LocationRecorder } from './recording/types';
 import { createWalkSession, type WalkSession } from './recording/walkSession';
+import { pedometer } from './steps/pedometer';
+import { createStepMeter, type StepMeter } from './steps/stepMeter';
 import { stepSource } from './steps/stepSource';
 import type { StepSource } from './steps/types';
 import { openWalkRepository } from './storage/sqliteWalkRepository';
@@ -19,6 +21,7 @@ export interface Services {
   recorder: LocationRecorder;
   session: WalkSession;
   steps: StepSource;
+  stepMeter: StepMeter;
   placeFinder: PlaceFinder;
   suggester: RouteSuggester;
   chosenLoop: ChosenLoop;
@@ -27,11 +30,13 @@ export interface Services {
 async function createServices(): Promise<Services> {
   const repository = await openWalkRepository(await openDatabaseAsync('walks.db'));
   const recorder = expoLocationRecorder;
+  const session = createWalkSession({ repository, recorder });
   return {
     repository,
     recorder,
-    session: createWalkSession({ repository, recorder }),
+    session,
     steps: stepSource,
+    stepMeter: createStepMeter({ session, sensor: pedometer }),
     placeFinder: expoPlaceFinder,
     suggester: createServerSuggester(SUGGEST_SERVER_URL),
     chosenLoop: createChosenLoop(),

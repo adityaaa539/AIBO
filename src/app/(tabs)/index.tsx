@@ -11,6 +11,7 @@ import { Body, Button, Card, Row, Stat } from '@/ui/components';
 import { useChosenLoop, useNow, useOnShow, useSession } from '@/ui/hooks';
 import { confirmDelete, showLocationProblem } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
+import { StepMeter } from '@/ui/StepMeter';
 
 const NO_SEGMENTS: Segment[] = [];
 
@@ -94,6 +95,7 @@ export default function RecordScreen() {
             </Row>
           </View>
         )}
+        {phase !== 'loading' && <StepMeter walking={walk !== null} />}
         {walk && (
           <Row>
             <Stat label="Distance" value={formatDistance(distanceMeters)} />

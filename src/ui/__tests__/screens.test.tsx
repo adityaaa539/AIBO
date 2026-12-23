@@ -13,6 +13,8 @@ import { at } from '@/domain/__tests__/helpers';
 import type { RecorderProblem } from '@/recording/types';
 import { createWalkSession } from '@/recording/walkSession';
 import type { Services } from '@/services';
+import type { LiveStepsAccess } from '@/steps/liveSteps';
+import { createStepMeter } from '@/steps/stepMeter';
 import type { StepAccess } from '@/steps/types';
 import { openTestDatabase } from '@/storage/__tests__/testDatabase';
 import { openWalkRepository } from '@/storage/sqliteWalkRepository';
@@ -50,6 +52,8 @@ const phone = {
   access: 'granted' as StepAccess,
   steps: 0,
   sources: [] as string[],
+  liveAccess: 'granted' as LiveStepsAccess,
+  takeStep: (_reading: number) => {},
 };
 const place = { latitude: 1.23456, longitude: 2.34567 };
 const suggestion = (distanceMeters: number, reason: string) => ({
@@ -72,7 +76,7 @@ const walkPoints = () => Array.from({ length: 25 }, (_, i) => at(i * 3, (i * 100
 
 beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  Object.assign(phone, { problem: null, access: 'granted', steps: 0, sources: [] });
+  Object.assign(phone, { problem: null, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
   clock = 0;
   const repository = await openWalkRepository(openTestDatabase());
   const recorder = {
@@ -81,10 +85,19 @@ beforeEach(async () => {
     start: async () => {},
     stop: async () => {},
   };
+  const session = createWalkSession({ repository, recorder, now: () => clock });
+  const sensor = {
+    requestAccess: async () => phone.liveAccess,
+    watch: (listener: (reading: number) => void) => {
+      phone.takeStep = listener;
+      return () => {};
+    },
+  };
   mockServices = {
     repository,
     recorder,
-    session: createWalkSession({ repository, recorder, now: () => clock }),
+    session,
+    stepMeter: createStepMeter({ session, sensor }),
     steps: {
       getAccess: async () => phone.access,
       requestAccess: async () => (phone.access = 'granted'),
@@ -127,6 +140,29 @@ test('records a walk and shows it with route, distance, time, pace and steps', a
   // The filter keeps about one point per 8 m.
   expect(screen.getByLabelText('13 points')).toBeOnTheScreen();
   expect(screen.getByText(/Source: android/)).toBeOnTheScreen();
+});
+
+test('the step meter shows today before a walk and counts live during it', async () => {
+  Object.assign(phone, { steps: 4210, sources: ['android'] });
+  await open();
+  expect(await screen.findByLabelText('4210 steps today')).toBeOnTheScreen();
+  await press('Start');
+  expect(await screen.findByLabelText('0 steps this walk')).toBeOnTheScreen();
+  await act(async () => {
+    phone.takeStep(1);
+    phone.takeStep(38);
+  });
+  expect(screen.getByLabelText('37 steps this walk')).toBeOnTheScreen();
+  expect(screen.getByText(/estimate/i)).toBeOnTheScreen();
+});
+
+test('the step meter explains missing steps', async () => {
+  Object.assign(phone, { access: 'not-granted', liveAccess: 'refused' });
+  await open();
+  expect(await screen.findByText(/Connect Health Connect/)).toBeOnTheScreen();
+  await press('Start');
+  expect(await screen.findByText(/Physical activity/)).toBeOnTheScreen();
+  expect(screen.queryByLabelText(/^\d+ steps/)).toBeNull();
 });
 
 test('pause offers resume, finish and discard', async () => {
