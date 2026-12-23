@@ -73,7 +73,8 @@ npm run lint
 
 ## Server
 
-The `server` folder is one Vercel Function, `POST /api/loops`. It holds the HeiGIT key, asks for loops
+The `server` folder is one Vercel Function, `POST /api/loops`, online at
+`https://aibo-server-five.vercel.app`. Pushing to GitHub does not update it. It holds the HeiGIT key, asks for loops
 and map data, and measures each loop. It stores nothing, and its own log lines contain no locations.
 
 ```bash
@@ -91,8 +92,9 @@ npm test
 To run your own: create a free key at [account.heigit.org](https://account.heigit.org), deploy the
 `server` folder to Vercel (set it as the project's root directory), and add the key there as the
 environment variable `HEIGIT_API_KEY`. Vercel's free plan is for personal, non-commercial use only. It
-includes the one rate limit rule needed here. Add a firewall rule that limits requests to `/api/` per IP
-address. Then put the address in `src/suggest/config.ts`.
+includes the one rate limit rule needed here. Add a firewall rule for paths
+that start with `/api`: at most 4 requests per 60 seconds per IP address. Deploy again after adding
+the key. Then put the address in `src/suggest/config.ts`.
 
 ## Architecture
 
