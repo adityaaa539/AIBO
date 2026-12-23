@@ -1,7 +1,7 @@
 # Stage 3 plan: Social
 
-Status: **waiting for approval.** Nothing in this plan is built yet.
-Checked on 2026-12-23. The design is in [DESIGN.md](DESIGN.md).
+Status: **approved on 2026-12-23** with Google sign-in and Supabase. Steps 1 to 3 are done. Nothing is
+online, and the app does not share anything yet. Checked on 2026-12-23. The design is in [DESIGN.md](DESIGN.md).
 
 The outdoor tests of Stage 1 are still open. A recording bug found there is fixed first. Shared
 distances and leaderboards are only as good as the recording.
@@ -27,10 +27,10 @@ distances and leaderboards are only as good as the recording.
 | Total distance of the week | Only with the leaderboard switched on | Your friends |
 | Exact GPS points, times of day, steps, unshared walks | Never | Nobody |
 
-**Start and end are hidden.** The phone cuts away everything within about 200 m of the start and the end,
-also where the route passes by again, before anything is sent. The hidden circle is moved a little at
-random, but always the same way for the same place, so that its centre cannot be worked out from
-several walks. If too little is left, only the numbers are shared.
+**Start and end are hidden.** The phone cuts away everything within at least 200 m of the start and the
+end (up to 450 m on one side), also where the route passes by again, before anything is sent. The hidden
+circle is moved a little at random, but always the same way for the same place, so that its centre
+cannot be worked out from several walks. If too little is left, only the numbers are shared.
 
 ## Decision 1: how people sign in
 
@@ -72,6 +72,8 @@ Walks stay in SQLite on the phone. The server only gets copies of what was share
 
 ## Steps
 
+Done: 1 to 3.
+
 1. Own signing key, new APK, install once from scratch.
 2. Hiding start and end, tests first.
 3. Database tables and access rules, with tests that a stranger, a former friend and a blocked person see nothing.
@@ -81,7 +83,7 @@ Walks stay in SQLite on the phone. The server only gets copies of what was share
 7. Weekly leaderboard.
 8. README, privacy text and a new APK. Then stop.
 
-Steps 1 to 3 can start without any account.
+Steps 1 to 3 need no account. Step 4 needs yours.
 
 ## What you do by hand
 

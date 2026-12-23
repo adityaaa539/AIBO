@@ -5,10 +5,12 @@ loops to walk. Your walks stay on your phone and there are no accounts. A small 
 to find loops.
 
 **Status:** Stage 1 (Track) and Stage 2 (Suggest) are written and their automated tests pass. The
-outdoor tests [below](#outdoor-tests) still have to be done on a real phone.
+outdoor tests [below](#outdoor-tests) still have to be done on a real phone. Stage 3 (Social) is being
+built: hiding start and end and the database rules are done, but the app does not use them yet.
 
 Design: [docs/DESIGN.md](docs/DESIGN.md) · Plans:
-[Stage 1](docs/PLAN-STAGE-1.md), [Stage 2](docs/PLAN-STAGE-2.md) · Routing service:
+[Stage 1](docs/PLAN-STAGE-1.md), [Stage 2](docs/PLAN-STAGE-2.md),
+[Stage 3](docs/PLAN-STAGE-3.md) · Routing service:
 [docs/ROUTING-API.md](docs/ROUTING-API.md)
 
 ## Set up (Windows)
@@ -40,6 +42,20 @@ You need no accounts and no API keys to build the app. The [server](#server) nee
    ```
 
    The first build takes long because it downloads and compiles the Android libraries.
+
+### Signing key
+
+Android accepts an update only if it is signed with the same key as the installed app. AIBO's key is not
+in this repository and must never be. To build an update of the published app, keep
+`aibo-release.p12` and `signing.properties` together in a folder outside the project, and add its path to
+`C:\Users\<you>\.gradle\gradle.properties`, with forward slashes:
+
+```text
+aibo.signing=C:/keys/aibo/signing.properties
+```
+
+Without it, a release build is signed with Expo's public test key. That is fine for trying things out,
+but the phone will not accept it as an update of the published app.
 
 Use a short folder path such as `C:\dev\AIBO`. Long Windows paths can break the native build.
 
@@ -95,6 +111,24 @@ environment variable `HEIGIT_API_KEY`. Vercel's free plan is for personal, non-c
 includes the one rate limit rule needed here. Add a firewall rule for paths
 that start with `/api`: at most 4 requests per 60 seconds per IP address. Deploy again after adding
 the key. Then put the address in `src/suggest/config.ts`.
+
+## Database
+
+The `supabase` folder holds the tables and access rules for friends and sharing. **Nothing is online yet.**
+The tests run the real rules in a Postgres inside Node, as a friend, a stranger, a former friend, a
+blocked person and someone who is not signed in.
+
+```bash
+cd supabase
+```
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
 
 ## Architecture
 
