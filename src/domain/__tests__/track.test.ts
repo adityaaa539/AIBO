@@ -1,0 +1,111 @@
+import { computeTrack } from '../track';
+import type { GeoPoint, Segment } from '../types';
+import { at, driftingError } from './helpers';
+
+const segment = (points: GeoPoint[]): Segment => ({
+  startedAt: points[0]?.time ?? 0,
+  endedAt: points.at(-1)?.time ?? 0,
+  points,
+});
+const distanceOf = (points: GeoPoint[]) => computeTrack([segment(points)]).distanceMeters;
+
+/** Walks north at 1.4 m/s with a reading every 3 seconds. */
+const walk = (fromSecond: number, count: number, startNorth = 0) =>
+  Array.from({ length: count }, (_, i) => at(fromSecond + i * 3, startNorth + i * 4.2));
+
+describe('computeTrack', () => {
+  test('a walk without points has no distance and no line', () => {
+    expect(computeTrack([segment([])])).toEqual({ distanceMeters: 0, lines: [] });
+  });
+
+  test('measures a straight walk', () => {
+    expect(distanceOf(walk(0, 101))).toBeCloseTo(420, -1);
+  });
+
+  test('ignores points with accuracy worse than 25 m', () => {
+    const points = walk(0, 21);
+    points.splice(10, 0, at(28, 40, 60, 26));
+    expect(distanceOf(points)).toBeCloseTo(distanceOf(walk(0, 21)), 5);
+  });
+
+  test('ignores points whose accuracy is unknown', () => {
+    expect(distanceOf([at(0, 0), at(30, 40, 0, null)])).toBe(0);
+  });
+
+  test('ignores a jump faster than 25 km/h', () => {
+    const points = walk(0, 21);
+    points.splice(10, 0, at(28, 40, 300));
+    expect(distanceOf(points)).toBeCloseTo(distanceOf(walk(0, 21)), 5);
+  });
+
+  test('keeps a fast jog of 15 km/h', () => {
+    const jog = Array.from({ length: 41 }, (_, i) => at(i * 3, i * 12.5));
+    expect(distanceOf(jog)).toBeCloseTo(500, -1);
+  });
+
+  test('recovers when the first reading was in the wrong place', () => {
+    const { distanceMeters, lines } = computeTrack([segment([at(0, 0, 900), ...walk(3, 51)])]);
+    expect(distanceMeters).toBeGreaterThan(190);
+    expect(distanceMeters).toBeLessThan(215);
+    expect(lines).toHaveLength(1);
+  });
+
+  test('adds no distance for a bus ride in the middle', () => {
+    const bus = Array.from({ length: 40 }, (_, i) => at(63 + i * 3, 84 + i * 36));
+    const after = walk(183, 21, 84 + 40 * 36);
+    const { distanceMeters, lines } = computeTrack([segment([...walk(0, 21), ...bus, ...after])]);
+    expect(distanceMeters).toBeLessThan(175);
+    expect(distanceMeters).toBeGreaterThan(145);
+    expect(lines).toHaveLength(2);
+  });
+
+  test('adds almost nothing while standing still for 20 minutes', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const north = driftingError(seed, 4);
+      const east = driftingError(seed + 100, 4);
+      const still = Array.from({ length: 400 }, (_, i) => at(i * 3, north(), east(), 8));
+      expect(distanceOf(still)).toBeLessThan(40);
+    }
+  });
+
+  test('stays within 5% on a noisy 2 km loop', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const north = driftingError(seed, 2);
+      const east = driftingError(seed + 100, 2);
+      const loop = Array.from({ length: 477 }, (_, i) => {
+        const along = i * 4.2;
+        const [n, e] =
+          along < 500 ? [along, 0]
+          : along < 1000 ? [500, along - 500]
+          : along < 1500 ? [1500 - along, 500]
+          : [0, 2000 - along];
+        return at(i * 3, n + north(), e + east(), 5);
+      });
+      const distance = distanceOf(loop);
+      expect(distance).toBeGreaterThan(1900);
+      expect(distance).toBeLessThan(2100);
+    }
+  });
+
+  test('adds no distance across a pause', () => {
+    const before = segment(walk(0, 21));
+    const after = segment(walk(600, 21, 500));
+    const result = computeTrack([before, after]);
+    expect(result.distanceMeters).toBeCloseTo(2 * distanceOf(walk(0, 21)), 0);
+    expect(result.lines).toHaveLength(2);
+  });
+
+  test('does not guess a stretch without any readings', () => {
+    const { distanceMeters, lines } = computeTrack([
+      segment([...walk(0, 21), ...walk(360, 21, 400)]),
+    ]);
+    expect(distanceMeters).toBeCloseTo(2 * distanceOf(walk(0, 21)), 0);
+    expect(lines).toHaveLength(2);
+  });
+
+  test('gives the same result when readings arrive late and twice', () => {
+    const points = walk(0, 41);
+    const shuffled = [...points.slice(20), ...points.slice(0, 25)];
+    expect(distanceOf(shuffled)).toBe(distanceOf(points));
+  });
+});

@@ -1,0 +1,30 @@
+/** Tunable rules for turning raw GPS points into a distance. */
+export const TRACK_RULES = {
+  /** Points less certain than this are ignored. */
+  maxAccuracyMeters: 25,
+  /** Anything faster is a GPS jump or a vehicle, not a jog. */
+  maxSpeedKmh: 25,
+  /** Movement below this (or below the point's own accuracy) is treated as standing still. */
+  minMoveMeters: 8,
+  /**
+   * After this long in one place, twice the movement is needed to count as walking again.
+   * GPS wanders while you stand still. The full distance is still added once you move on.
+   */
+  restingAfterMs: 20_000,
+  restingMoveFactor: 2,
+  /** Slower progress than this is GPS drift. */
+  minSpeedMetersPerSecond: 0.2,
+  /** After this long without any reading the route is broken instead of guessed. */
+  maxGapMs: 60_000,
+  /** This many believable readings in a new place mean the old place is out of date. */
+  pointsToAcceptNewPlace: 3,
+};
+
+/**
+ * Raise this whenever TRACK_RULES or computeTrack changes, so that saved
+ * distances of old walks are calculated again from their raw points.
+ */
+export const TRACK_RULES_VERSION = 1;
+
+/** Below this distance a pace would be mostly noise. */
+export const MIN_DISTANCE_FOR_PACE_METERS = 50;
