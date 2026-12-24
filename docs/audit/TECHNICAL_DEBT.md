@@ -1,5 +1,8 @@
 # Technical debt
 
+**Update 2026-12-24, version 0.6.0:** T1, T4 and T6 are fixed. T11 is partly solved (automatic checks, but no crash
+reports or automatic builds). T18 is solved.
+
 Sorted by importance. **Confirmed** means reproduced by running it, **simulated** means artificial data, **read**
 means seen in the code. Nothing here has been fixed yet. Effort: S small, M medium, L large.
 

@@ -1,7 +1,7 @@
 # Project status
 
-Last checked against the code: **2026-12-24**, source version **0.5.1** (version code 7). **The latest
-APK is 0.5.0**, the build of 0.5.1 was stopped before it finished.
+Last checked against the code: **2026-12-24**, version **0.6.0** (version code 8). Where AIBO is going:
+[PROJECT_VISION.md](docs/PROJECT_VISION.md). There was no APK of 0.5.1; its fixes are in 0.6.0.
 
 Read this file before changing anything, and update it in the same commit as the change. How to build and
 run is in [README.md](README.md). Why things are the way they are is in [docs/](docs/).
@@ -19,9 +19,11 @@ AIBO is an ongoing product, not a blank project.
 6. Never commit keys, passwords or the signing key. The repository is public.
 7. Never call a route "safe", never show a made-up step number, and show missing data as unknown.
 
+GitHub runs the same checks after every push (`.github/workflows/checks.yml`).
+
 | Checks | Command | Last result |
 | --- | --- | --- |
-| App | `npm test`, `npm run typecheck`, `npm run lint` | 243 tests pass, no errors |
+| App | `npm test`, `npm run typecheck`, `npm run lint` | 261 tests pass, no errors |
 | Loop server | in `server`: `npm test`, `npm run typecheck` | 37 tests pass, no errors |
 | Database rules | in `supabase`: `npm test`, `npm run typecheck` | 26 tests pass, no errors |
 
@@ -36,7 +38,10 @@ AIBO is an ongoing product, not a blank project.
 | Distance, pace and time from raw GPS points | `src/domain` | Not yet outdoors |
 | Steps of a walk from Health Connect | `src/steps/walkSteps.ts` | Not yet outdoors |
 | Step meter: today's steps, live estimate during a walk | `src/steps/stepMeter.ts`, `src/ui/StepMeter.tsx` | No report yet |
-| History, walk page with map, delete one or all walks | `src/app` | Screens looked fine in 0.2.0 |
+| Dark design with AIBO name, icons and app icon | `src/ui/theme.ts`, `src/ui/components.tsx`, `src/ui/Icon.tsx` | New in 0.6.0, no report yet |
+| Home: unfinished walk, this week, steps today, last 5 walks with route drawing | `src/app/(tabs)/index.tsx` | New in 0.6.0 |
+| You: 12 weeks with chart, all walks, way to Settings | `src/app/(tabs)/you.tsx`, `src/ui/WeekChart.tsx` | New in 0.6.0 |
+| Walk page with map, delete one or all walks | `src/app` | Worked in 0.2.0, new look in 0.6.0 |
 | Loop suggestions for morning and evening | `src/suggest`, `server` | Screens looked fine in 0.2.0. No loop walked yet. |
 | Google sign-in | `modules/google-sign-in`, `src/social` | **Works** (0.4.0) |
 | Display name, sign out, delete account | `src/social/account.ts` | No report yet |
@@ -47,7 +52,8 @@ AIBO is an ongoing product, not a blank project.
 
 ## Incomplete features
 
-- **Goals and weekly summaries** (the old Stage 4). Nothing is built.
+- **Goals and records.** Weekly totals exist since 0.6.0, the rest is planned for phase 5.
+- **Altitude and speed** are saved for each point since 0.6.0, but not shown yet.
 - **iOS:** never built or tested. Steps and Google sign-in have no iOS version.
 - **Google Play:** no store listing, privacy policy or web page for account deletion. The last two are
   required for apps with accounts.
@@ -58,9 +64,7 @@ Found in the audit of 2026-12-24, **not fixed yet**. All details: [TECHNICAL_DEB
 
 | ID | Bug | Evidence |
 | --- | --- | --- |
-| T1 | A walk can be shared twice. "Stop sharing" and "Delete walk" then remove only the newer copy, and friends still see the first. The first can be removed on the Friends tab. | Reproduced |
 | T2 | No warning when GPS is lost or location is switched off during a walk | Seen in the code |
-| T6 | History stays blank if loading fails, the walk page too | Reproduced for History |
 | T7 | The database accepts impossible shared walks from a modified app | Reproduced |
 | T12 | A shared walk older than the latest 50 cannot be stopped alone if it was deleted "here only" | Seen in the code |
 
@@ -68,6 +72,8 @@ Limits that are not bugs are listed in the README under "Known limits".
 
 | Fixed in | Bug | Cause | Fix |
 | --- | --- | --- | --- |
+| 0.6.0 | A walk could be shared twice, and "Stop sharing" then left a copy that friends still saw (T1) | A new server id for every try, and "could not check" looked like "not shared" | One fixed id for each walk. If it cannot be checked, the page says so and offers no sharing. Extra copies from before must be removed once on the Friends tab. |
+| 0.6.0 | Lists and the walk page stayed blank if loading failed (T6) | The error was only logged | A message with "Try again" |
 | 0.5.1 | "Delete all walks" could leave shared walks visible to friends without saying so | Settings treated "still checking the sign-in" like "signed out" | It finishes the check first. If that fails, it asks before deleting only on the phone. Someone signed out is told to sign in first. |
 | 0.5.1 | Without internet, the Friends tab showed only a spinner for about 25 seconds. For a minute after that, trying again could not work. | The Supabase library retries an expired sign-in for that long and then repeats the failure | `connect` in `supabaseBackend.ts` gives up at the first failure and starts a fresh connection. The stored sign-in stays. |
 
@@ -110,6 +116,7 @@ Never edit a migration that has been released. Add a new one.
 | --- | --- | --- |
 | 1 | 0.1.0 | `walks`, `segments`, `points` |
 | 2 | 0.5.0 | `walks.share_id`, new table `hidden_places` |
+| 3 | 0.6.0 | `points.altitude`, `points.altitude_accuracy`, `points.speed` |
 
 **On Supabase** (`supabase/migrations`)
 
@@ -123,8 +130,9 @@ Checked from outside on 2026-12-23: without signing in, every table and function
 
 **Development**
 
-1. Fix T1, T2 and T6, save altitude and speed (T4), then build a new APK. Waiting for approval.
-2. Fix what the outdoor tests and the test with two people show.
+1. Rest of phase 1: profile with user name and sports, stricter database checks. Email sign-up depends on the owner.
+2. Look at the dark map style on a phone. It could not be loaded in the development environment.
+3. Fix what the outdoor tests and the test with two people show.
 
 **For the owner**
 
@@ -135,9 +143,12 @@ Checked from outside on 2026-12-23: without signing in, every table and function
 
 ## Next development phase
 
-**Proposed: phase 0 of [UPGRADE_ROADMAP.md](docs/audit/UPGRADE_ROADMAP.md), "Trust what exists".** Waiting for the
-owner's approval and the product vision. The goals and weekly summaries of the old Stage 4 are now part of
-phases 3 and 4 there.
+**Phase 1 of [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), "Foundation", is running.** Its first part is
+version 0.6.0. The roadmap also lists the decisions that are open.
+
+Planning: [requirements](docs/PRODUCT_REQUIREMENTS.md) · [architecture](docs/SYSTEM_ARCHITECTURE.md) ·
+[database](docs/DATABASE_SCHEMA.md) · [API](docs/API_SPECIFICATION.md) ·
+[comparison with Strava](docs/FEATURE_COMPARISON.md) · [ideas](docs/INNOVATION_BACKLOG.md)
 
 The audit: [project](docs/audit/EXISTING_PROJECT_AUDIT.md) · [features](docs/audit/FEATURE_STATUS.md) ·
 [architecture](docs/audit/ARCHITECTURE_REVIEW.md) · [technical debt](docs/audit/TECHNICAL_DEBT.md) ·

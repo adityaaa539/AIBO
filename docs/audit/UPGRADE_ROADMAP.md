@@ -1,7 +1,7 @@
 # Upgrade roadmap
 
-**Proposal, waiting for approval.** The product vision has not been provided yet, so priorities may change.
-Nothing here has been started. Complexity: S small, M medium, L large. T numbers: [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md).
+**The order is replaced by [DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md)**, which follows the owner's vision. The
+tables below remain useful as background. Complexity: S small, M medium, L large. T numbers: [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md).
 
 ## A. Keep the existing implementation
 

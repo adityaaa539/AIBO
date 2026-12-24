@@ -9,7 +9,8 @@ outdoor tests [below](#outdoor-tests) still have to be done on a real phone. Sta
 (Social) is written too. Google sign-in works on a real phone; friends, sharing and the leaderboard still
 have to be tried with two people.
 
-What is done, open and next: **[PROJECT_STATUS.md](PROJECT_STATUS.md)**
+What is done, open and next: **[PROJECT_STATUS.md](PROJECT_STATUS.md)** · Where it is going:
+[vision](docs/PROJECT_VISION.md), [roadmap](docs/DEVELOPMENT_ROADMAP.md)
 
 Design: [docs/DESIGN.md](docs/DESIGN.md) · Plans:
 [Stage 1](docs/PLAN-STAGE-1.md), [Stage 2](docs/PLAN-STAGE-2.md),
@@ -70,11 +71,11 @@ development version that loads its code from the laptop and does not work away f
 
 ### On the phone, before the first walk
 
-1. Open **Settings** in AIBO and tap **Connect Health Connect**. On Android 14 and newer the phone
+1. Open the **You** tab, tap the settings symbol at the top right, then tap **Connect Health Connect**. On Android 14 and newer the phone
    itself counts steps, but only after an app has been connected. On older phones, install Health
    Connect from the Play Store and an app that writes steps to it, such as Google Fit or Samsung Health.
 2. Tap **Start** and allow **precise** location **while using the app**.
-3. If a recording has gaps: **Settings → Open app settings → Battery → Unrestricted**.
+3. If a recording has gaps: **You → Settings → Open app settings → Battery → Unrestricted**.
 
 ## Checks
 
@@ -89,6 +90,11 @@ npm run typecheck
 ```bash
 npm run lint
 ```
+
+GitHub runs these checks too, together with those of the two folders below, after every push.
+
+All colours, sizes and text styles are in `src/ui/theme.ts`. After changing the wordmark in `src/ui/Wordmark.tsx`, draw
+the app icons again with `node scripts/draw-icons.js`.
 
 ## Server
 

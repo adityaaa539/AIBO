@@ -29,6 +29,7 @@
       ]
     },
     "plugins": [
+      "./plugins/withDarkStart",
       "./plugins/withGradleMemory",
       "./plugins/withReleaseSigning",
       "expo-router",
