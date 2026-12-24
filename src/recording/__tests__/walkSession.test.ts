@@ -14,6 +14,7 @@ class FakeRecorder implements LocationRecorder {
   problem: RecorderProblem | null = null;
   failOnStart = false;
   isAllowed = async () => this.problem === null;
+  isSwitchedOn = async () => true;
   prepare = async () => this.problem;
   start = async (sport: Sport) => {
     if (this.failOnStart) throw new Error('no service');
@@ -61,7 +62,7 @@ test('records a walk with a pause', async () => {
   clock.now = 60_000;
   const id = await session.finish();
   expect(recorder.running).toBe(false);
-  expect(session.getState()).toEqual({ phase: 'idle', walk: null, track: null });
+  expect(session.getState()).toEqual({ phase: 'idle', walk: null, track: null, heardAt: null });
   const walk = await repo.get(id!);
   expect(walk).toMatchObject({ status: 'finished', startedAt: 0, endedAt: 60_000 });
   expect(walk?.segments.map((s) => s.points.length)).toEqual([2, 1]);
@@ -142,6 +143,19 @@ test('new points are added without reading the whole activity again', async () =
   expect(walk).toEqual(await repo.get(walk!.id));
   expect(track).toEqual(computeTrack(walk!));
   expect(track?.distanceMeters).toBeGreaterThan(0);
+});
+
+test('remembers when readings last arrived, by the clock of the app', async () => {
+  const { clock, session } = await setup();
+  await session.open();
+  await session.start('walk');
+  expect(session.getState().heardAt).toBeNull();
+  clock.now = 7000;
+  await session.receive([at(3, 0)]);
+  expect(session.getState().heardAt).toBe(7000);
+  clock.now = 9000;
+  await session.receive([at(3, 0)]);
+  expect(session.getState().heardAt).toBe(9000);
 });
 
 test('a late or repeated point is sorted in', async () => {

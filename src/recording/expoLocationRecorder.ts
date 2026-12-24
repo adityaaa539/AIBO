@@ -32,6 +32,8 @@ export const expoLocationRecorder: LocationRecorder = {
     return (await Location.getForegroundPermissionsAsync()).granted;
   },
 
+  isSwitchedOn: () => Location.hasServicesEnabledAsync(),
+
   async prepare() {
     const problem = await requestLocation();
     if (problem) return problem;
@@ -51,6 +53,9 @@ export const expoLocationRecorder: LocationRecorder = {
   },
 };
 
+/** Expo hands over 0 when Android has no value. An exact 0 does not happen otherwise. */
+const known = (value: number | null) => value || null;
+
 /** Must run as soon as the app's code loads, because Android can start it without a screen. */
 export function handleRecordedPoints(receive: (points: GeoPoint[]) => Promise<void>) {
   TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
@@ -64,9 +69,9 @@ export function handleRecordedPoints(receive: (points: GeoPoint[]) => Promise<vo
         time: Math.round(timestamp),
         latitude: coords.latitude,
         longitude: coords.longitude,
-        accuracy: coords.accuracy,
-        altitude: coords.altitude,
-        altitudeAccuracy: coords.altitudeAccuracy,
+        accuracy: known(coords.accuracy),
+        altitude: known(coords.altitude),
+        altitudeAccuracy: known(coords.altitudeAccuracy),
         speed: coords.speed,
       })),
     );

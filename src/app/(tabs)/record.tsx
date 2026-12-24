@@ -11,6 +11,7 @@ import { Body, Button, Card, Chip, Row, Stat } from '@/ui/components';
 import { useChosenLoop, useNow, useOnShow, useSession } from '@/ui/hooks';
 import { confirmDelete, showLocationProblem } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
+import { GpsMeter } from '@/ui/GpsMeter';
 import { StepMeter } from '@/ui/StepMeter';
 import { radius, space, useTheme } from '@/ui/theme';
 
@@ -109,6 +110,7 @@ export default function RecordScreen() {
             </Row>
           </View>
         )}
+        <GpsMeter />
         {walk && (
           <>
             <Row>

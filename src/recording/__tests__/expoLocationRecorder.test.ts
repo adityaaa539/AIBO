@@ -54,10 +54,23 @@ test('stopping twice is harmless', async () => {
   expect(Location.stopLocationUpdatesAsync).not.toHaveBeenCalled();
 });
 
+test('a missing accuracy or altitude arrives as 0 and is saved as unknown', async () => {
+  const received: GeoPoint[] = [];
+  handleRecordedPoints(async (points) => void received.push(...points));
+  const task = jest.mocked(TaskManager.defineTask).mock.lastCall![1];
+  const coords = { latitude: 52, longitude: 13, accuracy: 0, altitude: 0, altitudeAccuracy: 0, speed: 0 };
+  await task({ data: { locations: [{ timestamp: 5, coords }] }, error: null } as never);
+  expect(received).toEqual([{ ...coords, time: 5, accuracy: null, altitude: null, altitudeAccuracy: null }]);
+});
+
+test('knows whether location is switched on', async () => {
+  expect(await expoLocationRecorder.isSwitchedOn()).toBe(true);
+});
+
 test('hands over raw points with their accuracy, altitude and speed', async () => {
   const received: GeoPoint[] = [];
   handleRecordedPoints(async (points) => void received.push(...points));
-  const task = jest.mocked(TaskManager.defineTask).mock.calls[0][1];
+  const task = jest.mocked(TaskManager.defineTask).mock.lastCall![1];
   const coords = { latitude: 52, longitude: 13, accuracy: 7, altitude: 30, altitudeAccuracy: 4, speed: 1 };
   await task({ data: { locations: [{ timestamp: 5.4, coords }] }, error: null } as never);
   expect(received).toEqual([{ time: 5, ...coords }]);

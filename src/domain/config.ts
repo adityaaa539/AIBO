@@ -31,3 +31,6 @@ export const TRACK_RULES_VERSION = 1;
 
 /** Below this distance a pace would be mostly noise. */
 export const MIN_DISTANCE_FOR_PACE_METERS = 50;
+
+/** Readings come every 3 seconds while the app is open. After this long without one, the signal is lost. */
+export const GPS_QUIET_MS = 15_000;

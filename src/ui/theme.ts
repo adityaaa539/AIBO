@@ -15,6 +15,8 @@ export const colors = {
   /** Black on orange is easier to read in sunlight than white on orange. */
   onPrimary: '#000000',
   danger: '#FF7A6E',
+  warning: '#FFD24A',
+  good: '#5BD68A',
   loop: '#8CD3FF',
 };
 export type Theme = typeof colors;

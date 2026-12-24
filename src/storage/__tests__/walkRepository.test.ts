@@ -80,6 +80,26 @@ test('activities from version 0.7 are walks and keep their distance', async () =
   ]);
 });
 
+test('points from version 0.7 with 0 for a missing value become unknown, and count no longer', async () => {
+  const db = openTestDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 3));
+  await db.execAsync(`
+    INSERT INTO walks (id, status, started_at, ended_at, distance_m, distance_rules_version)
+      VALUES (1, 'finished', 0, 9000, 111, 1), (2, 'finished', 10000, 19000, 222, 1);
+    INSERT INTO segments (id, walk_id, started_at, ended_at) VALUES (1, 1, 0, 9000), (2, 2, 10000, 19000);
+    INSERT INTO points VALUES (1, 1000, 52, 13, 0, 0, 0, 0), (1, 5000, 52.0001, 13, 0, 31, 4, 1),
+      (2, 11000, 52, 13, 5, 30, 4, 1);
+  `);
+  const repo = await openWalkRepository(db);
+  expect(await db.getAllAsync('SELECT accuracy, altitude, altitude_accuracy, speed FROM points ORDER BY time', [])).toEqual([
+    { accuracy: null, altitude: null, altitude_accuracy: null, speed: 0 },
+    { accuracy: null, altitude: 31, altitude_accuracy: 4, speed: 1 },
+    { accuracy: 5, altitude: 30, altitude_accuracy: 4, speed: 1 },
+  ]);
+  const distances = (await repo.listFinished()).map(({ distanceMeters }) => distanceMeters);
+  expect(distances).toEqual([222, 0]);
+});
+
 test('keeps the sport and measures by its rules', async () => {
   const { repo } = await setup();
   const id = await repo.start(0, 'ride');

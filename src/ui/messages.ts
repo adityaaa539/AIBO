@@ -1,5 +1,6 @@
 import { Alert, Linking } from 'react-native';
 
+import type { GpsStatus } from '@/domain/gps';
 import type { CurrentPlace } from '@/location/currentPlace';
 import type { RecorderProblem } from '@/recording/types';
 import type { AccountProblem } from '@/social/account';
@@ -52,6 +53,22 @@ export const ACCOUNT_PROBLEMS: Record<AccountProblem, string> = {
   'sharing-full': 'There is no more room for shared walks. Stop sharing an older one first.',
   'no-google': 'Google sign-in is not available on this phone. It needs Google Play services.',
   'no-account': 'There is no Google account on this phone. Add one in the phone settings first.',
+};
+
+export const GPS_NOTES: Record<GpsStatus, { title: string; note?: string }> = {
+  good: { title: 'GPS good' },
+  weak: {
+    title: 'GPS weak',
+    note: 'Your position is too uncertain, so it does not count. Move away from walls and tall buildings.',
+  },
+  searching: {
+    title: 'Searching for GPS',
+    note: 'Without a signal, no route and distance are added. Go outside, under open sky.',
+  },
+  'switched-off': {
+    title: 'Location is switched off',
+    note: 'Your route is not being recorded. Switch on location on your phone.',
+  },
 };
 
 export const SUGGEST_PROBLEMS: Record<SuggestProblem, string> = {

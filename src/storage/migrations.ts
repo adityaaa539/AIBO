@@ -55,10 +55,18 @@ export const MIGRATIONS: Migration[] = [
   ALTER TABLE points ADD COLUMN altitude_accuracy REAL;
   ALTER TABLE points ADD COLUMN speed REAL;
   `,
-  // Only walks and jogs were possible before.
+  // Until now there were only walks.
   `
   ALTER TABLE walks ADD COLUMN sport TEXT NOT NULL DEFAULT 'walk'
     CHECK (sport IN ('walk', 'run', 'ride', 'hike'));
+
+  -- When the phone did not know a value, it was saved as 0.
+  UPDATE walks SET distance_m = NULL WHERE id IN (
+    SELECT walk_id FROM segments JOIN points ON segment_id = segments.id WHERE accuracy = 0
+  );
+  UPDATE points SET accuracy = nullif(accuracy, 0), altitude = nullif(altitude, 0),
+    altitude_accuracy = nullif(altitude_accuracy, 0)
+  WHERE accuracy = 0 OR altitude = 0 OR altitude_accuracy = 0;
   `,
 ];
 

@@ -21,6 +21,8 @@ export interface SessionState {
   walk: Walk | null;
   /** Route and distance so far. */
   track: Track | null;
+  /** When readings last arrived since the app opened or recording went on. By the clock of this app. */
+  heardAt: number | null;
 }
 
 export interface WalkSession {
@@ -54,7 +56,7 @@ export function createWalkSession({
   recorder,
   now = Date.now,
 }: Dependencies): WalkSession {
-  let state: SessionState = { phase: 'loading', walk: null, track: null };
+  let state: SessionState = { phase: 'loading', walk: null, track: null, heardAt: null };
   let tracker: Tracker | null = null;
   const listeners = new Set<() => void>();
   /** True until a walk found in storage has been looked at with a screen open. */
@@ -67,11 +69,12 @@ export function createWalkSession({
     listeners.forEach((listener) => listener());
   };
   /** Calculates everything from the start, which takes a moment for a long activity. */
-  const show = (phase: SessionPhase, walk: Walk | null) => {
+  const show = (phase: SessionPhase, walk: Walk | null, heardAt: number | null = null) => {
     tracker = walk && trackRecording(walk);
-    setState({ phase, walk, track: tracker && tracker.getTrack() });
+    setState({ phase, walk, track: tracker && tracker.getTrack(), heardAt });
   };
-  const reload = async (phase: SessionPhase, walkId: number) => show(phase, await repository.get(walkId));
+  const reload = async (phase: SessionPhase, walkId: number, heardAt?: number) =>
+    show(phase, await repository.get(walkId), heardAt);
   /** Adds points at the end, however long the activity is. False when they do not belong there. */
   const append = (points: GeoPoint[]) => {
     const { phase, walk } = state;
@@ -85,7 +88,7 @@ export function createWalkSession({
     added.forEach(tracker.add);
     const open = walk.segments[walk.segments.length - 1];
     const segments = [...walk.segments.slice(0, -1), { ...open, points: [...open.points, ...added] }];
-    setState({ phase, walk: { ...walk, segments }, track: tracker.getTrack() });
+    setState({ phase, walk: { ...walk, segments }, track: tracker.getTrack(), heardAt: now() });
     return true;
   };
 
@@ -205,7 +208,7 @@ export function createWalkSession({
         if (id === null) return;
         const wanted = points.filter((point) => point.time < returnedAt);
         await repository.addPoints(id, wanted);
-        if (walk && !append(wanted)) await reload(phase, id);
+        if (walk && !append(wanted)) await reload(phase, id, now());
       }),
   };
 }

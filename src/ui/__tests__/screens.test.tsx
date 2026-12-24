@@ -69,6 +69,7 @@ const routes = {
 
 const phone = {
   problem: null as RecorderProblem | null,
+  switchedOn: true,
   access: 'granted' as StepAccess,
   steps: 0,
   sources: [] as string[],
@@ -124,12 +125,13 @@ const walkPoints = () => Array.from({ length: 25 }, (_, i) => at(i * 3, (i * 100
 
 beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  Object.assign(phone, { problem: null, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
+  Object.assign(phone, { problem: null, switchedOn: true, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
   Object.assign(online, { reachable: true, userId: null, profile: null, google: TOKEN, friends: [], blocked: [], walks: [], week: [] });
   clock = 0;
   const repository = await openWalkRepository(openTestDatabase());
   const recorder = {
     isAllowed: async () => phone.problem === null,
+    isSwitchedOn: async () => phone.switchedOn,
     prepare: async () => phone.problem,
     start: async () => {},
     stop: async () => {},
@@ -262,6 +264,48 @@ test('the step meter explains missing steps', async () => {
   await press('Start');
   expect(await screen.findByText(/Physical activity/)).toBeOnTheScreen();
   expect(screen.queryByLabelText(/^\d+ steps/)).toBeNull();
+});
+
+describe('GPS while recording', () => {
+  const receive = (accuracy: number) =>
+    act(() => mockServices.session.receive(walkPoints().map((point) => ({ ...point, accuracy }))));
+
+  test('says how good it is, and nothing when no activity is running', async () => {
+    await open();
+    await screen.findByRole('button', { name: 'Start' });
+    expect(screen.queryByText(/GPS/)).toBeNull();
+    await press('Start');
+    expect(await screen.findByText('Searching for GPS')).toBeOnTheScreen();
+    await receive(6);
+    expect(screen.getByText('GPS good')).toBeOnTheScreen();
+    await press('Pause');
+    await screen.findByRole('button', { name: 'Resume' });
+    expect(screen.queryByText(/GPS/)).toBeNull();
+  });
+
+  test('warns that a weak signal is not counted', async () => {
+    await open();
+    await press('Start');
+    await receive(60);
+    expect(await screen.findByText('GPS weak')).toBeOnTheScreen();
+    expect(screen.getByText(/does not count/)).toBeOnTheScreen();
+  });
+
+  test('notices when readings stop', async () => {
+    await open();
+    await press('Start');
+    await receive(6);
+    const now = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(now + 17_000);
+    expect(await screen.findByText('Searching for GPS', {}, { timeout: 3000 })).toBeOnTheScreen();
+  });
+
+  test('says when location was switched off', async () => {
+    phone.switchedOn = false;
+    await open();
+    await press('Start');
+    expect(await screen.findByText('Location is switched off')).toBeOnTheScreen();
+  });
 });
 
 describe('sports', () => {

@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import { gpsStatus, type GpsStatus } from '@/domain/gps';
 import type { SessionState } from '@/recording/walkSession';
 
 import { useServices } from './ServicesProvider';
@@ -40,6 +41,37 @@ export function useNow(ticking: boolean): number {
     };
   }, [ticking]);
   return now;
+}
+
+const SWITCH_CHECK_MS = 5000;
+
+/** Null while nothing is being recorded. */
+export function useGps(): GpsStatus | null {
+  const { recorder } = useServices();
+  const { phase, walk, heardAt } = useSession();
+  const recording = phase === 'recording';
+  const now = useNow(recording);
+  // With the screen off, readings come once a minute. Silence only counts from when it was switched on.
+  const [shownAt, setShownAt] = useState(Date.now);
+  useOnShow(async () => setShownAt(Date.now()));
+
+  const [isSwitchedOff, setSwitchedOff] = useState(false);
+  useEffect(() => {
+    if (!recording) return;
+    const check = () => {
+      recorder.isSwitchedOn().then(
+        (on) => setSwitchedOff(!on),
+        (error: unknown) => console.warn('Location could not be checked', error),
+      );
+    };
+    check();
+    const timer = setInterval(check, SWITCH_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [recording, recorder]);
+
+  if (!recording) return null;
+  const accuracy = walk?.segments.at(-1)?.points.at(-1)?.accuracy;
+  return gpsStatus({ accuracy, quietMs: now - Math.max(shownAt, heardAt ?? 0), isSwitchedOff });
 }
 
 /** Like useOnShow, for loading what the screen shows. Says when that failed and can try again. */

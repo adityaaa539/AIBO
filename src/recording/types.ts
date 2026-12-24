@@ -11,6 +11,8 @@ export type RecorderProblem = LocationProblem | 'failed';
 export interface LocationRecorder {
   /** True when location may already be used, without asking. */
   isAllowed(): Promise<boolean>;
+  /** False when location is switched off for the whole phone. */
+  isSwitchedOn(): Promise<boolean>;
   /** Asks for permission if needed. Returns null when recording can start. */
   prepare(): Promise<RecorderProblem | null>;
   start(sport: Sport): Promise<void>;
