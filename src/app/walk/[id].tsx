@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { chartSamples, readAlong, splitsOf } from '@/domain/along';
 import { titleOf } from '@/domain/description';
 import { activeDurationMs, describePace, formatClimb, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import { isOnFoot } from '@/domain/sports';
@@ -12,12 +13,14 @@ import type { StepResult } from '@/steps/types';
 import { loadWalkSteps } from '@/steps/walkSteps';
 import type { Walk } from '@/storage/types';
 import { attempt } from '@/social/attempt';
+import { AlongCharts } from '@/ui/AlongCharts';
 import { Body, Button, LoadProblem, Row, Stat } from '@/ui/components';
 import { formatWhen } from '@/ui/dates';
 import { deleteWithShared } from '@/ui/deleteShared';
 import { useLoadOnShow } from '@/ui/hooks';
 import { ACCOUNT_PROBLEMS, confirmDelete, confirmExport, describeSteps } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
+import { Splits } from '@/ui/Splits';
 import { radius, space, type, useTheme } from '@/ui/theme';
 
 export default function WalkScreen() {
@@ -49,7 +52,13 @@ export default function WalkScreen() {
   });
 
   const track = useMemo(() => walk && computeTrack(walk), [walk]);
-  if (!walk || !track) {
+  const details = useMemo(() => {
+    if (!walk) return null;
+    const along = readAlong({ ...walk, endedAt: walk.endedAt ?? walk.startedAt });
+    return { splits: splitsOf(along), ...chartSamples(along) };
+  }, [walk]);
+  const [selected, setSelected] = useState<number | null>(null);
+  if (!walk || !track || !details) {
     return missing ? (
       <View style={styles.details}>
         <Body>This activity no longer exists.</Body>
@@ -62,6 +71,8 @@ export default function WalkScreen() {
   }
 
   const duration = activeDurationMs(walk.segments, walk.endedAt ?? walk.startedAt);
+  const { splits, samples, windowMs } = details;
+  const place = selected === null ? null : samples[selected]?.place;
   const stepText = steps && describeSteps(steps);
   const { shareId, sport } = walk;
   const average = describePace(sport, paceSecondsPerKm(track.distanceMeters, duration));
@@ -99,7 +110,7 @@ export default function WalkScreen() {
       <Stack.Screen options={{ title: titleOf(walk) }} />
       <View style={styles.map}>
         {track.lines.length > 0 ? (
-          <MapView lines={track.lines} view="whole-route" bottomInset={radius.sheet} />
+          <MapView lines={track.lines} view="whole-route" marker={place} bottomInset={radius.sheet} />
         ) : (
           <View style={styles.noRoute}>
             <Body>No route to show. The phone did not get an accurate location.</Body>
@@ -121,6 +132,10 @@ export default function WalkScreen() {
         </Row>
         {stepText && <Body>{stepText.note}</Body>}
         {walk.notes && <Text style={[type.body, { color: theme.text }]}>{walk.notes}</Text>}
+        <Splits sport={sport} splits={splits} />
+        {samples.length > 1 && (
+          <AlongCharts {...{ sport, samples, windowMs, selected }} onSelect={setSelected} />
+        )}
         {shared === 'yes' && <Body>Friends see this, without its start and end.</Body>}
         {shared === 'unknown' && (
           <Body>

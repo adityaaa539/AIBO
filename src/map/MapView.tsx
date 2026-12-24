@@ -6,7 +6,7 @@ import type { Place } from '@/domain/types';
 import { colors } from '@/ui/theme';
 
 import { LOOP_ATTRIBUTION, MAP_ATTRIBUTION, MAP_ATTRIBUTION_URL, MAP_STYLE_URL } from './config';
-import { boundsOf, toRouteShape } from './routeShape';
+import { boundsOf, toPointShape, toRouteShape } from './routeShape';
 
 interface Props {
   lines: Place[][];
@@ -14,13 +14,15 @@ interface Props {
   loops?: Place[][];
   /** Keep the user in the middle, or show the whole route. Following needs location access. */
   view: 'follow-user' | 'whole-route';
+  /** One place on the route to point out. */
+  marker?: Place | null;
   /** Height at the bottom that a sheet covers. */
   bottomInset?: number;
 }
 
 const NO_LOOPS: Place[][] = [];
 
-export function MapView({ lines, loops = NO_LOOPS, view, bottomInset = 0 }: Props) {
+export function MapView({ lines, loops = NO_LOOPS, view, marker = null, bottomInset = 0 }: Props) {
   const [failed, setFailed] = useState(false);
   const shape = useMemo(() => toRouteShape(lines), [lines]);
   const loopShape = useMemo(() => toRouteShape(loops), [loops]);
@@ -67,6 +69,20 @@ export function MapView({ lines, loops = NO_LOOPS, view, bottomInset = 0 }: Prop
               type="line"
               layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{ 'line-color': colors.primary, 'line-width': 5 }}
+            />
+          </GeoJSONSource>
+        )}
+        {marker && (
+          <GeoJSONSource id="marker" data={toPointShape(marker)}>
+            <Layer
+              id="marker-dot"
+              type="circle"
+              paint={{
+                'circle-radius': 7,
+                'circle-color': colors.text,
+                'circle-stroke-color': colors.background,
+                'circle-stroke-width': 3,
+              }}
             />
           </GeoJSONSource>
         )}

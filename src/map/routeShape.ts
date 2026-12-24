@@ -26,3 +26,9 @@ export function boundsOf(lines: Place[][]): [number, number, number, number] | n
   }
   return [west, south, east, north];
 }
+
+export const toPointShape = ({ latitude, longitude }: Place): GeoJSON.Feature<GeoJSON.Point> => ({
+  type: 'Feature',
+  properties: {},
+  geometry: { type: 'Point', coordinates: [longitude, latitude] },
+});

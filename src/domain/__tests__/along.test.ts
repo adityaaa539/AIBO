@@ -104,6 +104,6 @@ describe('chart', () => {
   });
 
   test('is empty for a very short activity', () => {
-    expect(chartSamples(readAlong(activity('walk', line(0, 30, 0, 1.5)))).samples).toEqual([]);
+    expect(chartSamples(readAlong(activity('walk', line(0, 200, 0, 1.5)))).samples).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { Alert, Share } from 'react-native';
 
@@ -507,6 +507,65 @@ describe('name and notes', () => {
     await press('Share');
     expect(online.walks).toHaveLength(1);
     expect(JSON.stringify(online.walks)).not.toContain('Secret');
+  });
+});
+
+describe('splits and charts', () => {
+  /** Hilly for 3 km: 30 m up and down again. */
+  const saveHike = async (sport: Sport = 'hike') => {
+    const id = await mockServices.repository.start(0, sport);
+    const points = Array.from({ length: 701 }, (_, i) => ({
+      ...at(i * 3, i * 4.5),
+      altitude: 250 + 30 * Math.sin((Math.PI * i) / 700),
+      altitudeAccuracy: 4,
+    }));
+    await mockServices.repository.addPoints(id, points);
+    await mockServices.repository.finish(id, 2_100_000);
+    return id;
+  };
+
+  test('lists the time for each kilometre and marks the fastest', async () => {
+    await open(`/walk/${await saveHike()}`);
+    expect(await screen.findByRole('header', { name: 'Splits' })).toBeOnTheScreen();
+    expect(screen.getAllByLabelText(/^Kilometre \d: 11:\d\d, 11:\d\d \/km/)).toHaveLength(3);
+    expect(screen.getAllByLabelText(/fastest/)).toHaveLength(1);
+    expect(screen.getByLabelText(/^Last 0\.1\d km: /)).toBeOnTheScreen();
+  });
+
+  test('the charts can be read step by step, and the map shows the place', async () => {
+    await open(`/walk/${await saveHike()}`);
+    const chart = await screen.findByLabelText('Pace along the way');
+    expect(screen.getByLabelText('Height along the way')).toBeOnTheScreen();
+    expect(screen.getByText(/averages over 2 minutes/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('marker')).toBeNull();
+    const step = (actionName: string) => fireEvent(chart, 'accessibilityAction', { nativeEvent: { actionName } });
+    await step('increment');
+    expect(screen.getByLabelText('Distance there: 0.00 km')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Pace there: 11:\d\d \/km$/)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Height there: ±0 m')).toBeOnTheScreen();
+    expect(screen.getByTestId('marker')).toBeOnTheScreen();
+    for (let i = 0; i < 70; i++) await step('increment');
+    expect(screen.getByLabelText('Height there: +29 m')).toBeOnTheScreen();
+    await step('decrement');
+    expect(screen.getByLabelText(/^Distance there: 1\.5\d km$/)).toBeOnTheScreen();
+  });
+
+  test('a ride shows speed, and unknown heights show no chart', async () => {
+    const id = await mockServices.repository.start(0, 'ride');
+    await mockServices.repository.addPoints(id, Array.from({ length: 401 }, (_, i) => at(i * 3, i * 18)));
+    await mockServices.repository.finish(id, 1_200_000);
+    await open(`/walk/${id}`);
+    expect(await screen.findByLabelText('Speed along the way')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Height along the way')).toBeNull();
+    expect(screen.getByLabelText(/^Kilometre 1: 2:4\d, 21\.\d km\/h/)).toBeOnTheScreen();
+    expect(screen.getByText(/averages over 1 minute/)).toBeOnTheScreen();
+  });
+
+  test('a short activity has neither', async () => {
+    await open(`/walk/${await saveWalk()}`);
+    await screen.findByRole('button', { name: 'Delete walk' });
+    expect(screen.queryByRole('header', { name: 'Splits' })).toBeNull();
+    expect(screen.queryByLabelText('Pace along the way')).toBeNull();
   });
 });
 

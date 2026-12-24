@@ -106,6 +106,9 @@ export function chartSamples({ sport, stretches }: Along): { samples: ChartSampl
     altitude !== null && altitudeAccuracy !== null && altitudeAccuracy <= CLIMB_RULES.maxErrorMeters;
   const readings = stretches.flatMap((stretch) => stretch.readings);
   const knowsHeight = readings.filter(isUsable).length >= readings.length * CLIMB_RULES.minUsableShare;
+  const lasts = ({ readings: all }: Stretch) => all[all.length - 1].time - all[0].time;
+  // Any shorter, and all values would come from nearly the same readings.
+  if (stretches.reduce((sum, stretch) => sum + lasts(stretch), 0) < 2 * windowMs) return { samples, windowMs };
   let ground: number | null = null;
   let reached = 0;
 
@@ -115,7 +118,7 @@ export function chartSamples({ sport, stretches }: Along): { samples: ChartSampl
     const end = stretch.readings[stretch.readings.length - 1].time;
     const already = reached;
     reached = moves.at(-1)?.to ?? already;
-    if (end - begin < windowMs / 2) return;
+    if (lasts(stretch) < windowMs / 2) return;
 
     /** Distance at a moment. Moments must come in order for each of these. */
     const distance = () => {
