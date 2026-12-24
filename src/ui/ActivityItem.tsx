@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { nameByTime } from '@/domain/calendar';
+import { titleOf } from '@/domain/description';
 import { describePace, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import type { WalkSummary } from '@/storage/types';
 
@@ -22,7 +22,9 @@ export function ActivityItem({ walk, trace }: { walk: WalkSummary; trace?: strin
         style={StyleSheet.flatten([styles.item, { backgroundColor: theme.card }])}
       >
         <View style={styles.words}>
-          <Text style={[type.strong, { color: theme.text }]}>{nameByTime(walk.startedAt, walk.sport)}</Text>
+          <Text style={[type.strong, { color: theme.text }]} numberOfLines={2}>
+            {titleOf(walk)}
+          </Text>
           <Text style={[type.small, { color: theme.muted }]}>{formatWhen(walk.startedAt)}</Text>
           <View style={styles.numbers}>
             <Text style={[type.number, { color: theme.text }]}>{formatDistance(walk.distanceMeters)}</Text>

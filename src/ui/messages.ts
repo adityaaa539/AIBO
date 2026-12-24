@@ -49,7 +49,7 @@ export function confirmDelete(title: string, message: string, onConfirm: () => P
 export function confirmExport(what: string, run: () => Promise<number>) {
   Alert.alert(
     `Export ${what}?`,
-    'The GPX file contains the exact route with start and end, and the times. Whoever gets it can see where you live, if you started there. You choose where it goes next.',
+    'The GPX file contains the exact route with start and end, the times, and your names and notes. Whoever gets it can see where you live, if you started there. You choose where it goes next.',
     [
       { text: 'Cancel', style: 'cancel' },
       {

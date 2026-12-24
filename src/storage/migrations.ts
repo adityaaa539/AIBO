@@ -68,6 +68,10 @@ export const MIGRATIONS: Migration[] = [
     altitude_accuracy = nullif(altitude_accuracy, 0)
   WHERE accuracy = 0 OR altitude = 0 OR altitude_accuracy = 0;
   `,
+  `
+  ALTER TABLE walks ADD COLUMN name TEXT;
+  ALTER TABLE walks ADD COLUMN notes TEXT;
+  `,
 ];
 
 export async function inTransaction<T>(db: SqlDatabase, work: () => Promise<T>): Promise<T> {

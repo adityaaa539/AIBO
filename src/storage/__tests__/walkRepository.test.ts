@@ -26,6 +26,8 @@ test('keeps a walk with its pause and raw points', async () => {
 
   expect(await repo.get(id)).toEqual({
     id,
+    name: null,
+    notes: null,
     sport: 'walk',
     status: 'finished',
     startedAt: 0,
@@ -80,7 +82,7 @@ test('activities from version 0.7 are walks and keep their distance', async () =
   `);
   const repo = await openWalkRepository(db);
   expect(await repo.listFinished()).toEqual([
-    { id: 1, sport: 'walk', startedAt: 0, durationMs: 9000, distanceMeters: 1234.5 },
+    { id: 1, name: null, sport: 'walk', startedAt: 0, durationMs: 9000, distanceMeters: 1234.5 },
   ]);
 });
 
@@ -195,8 +197,8 @@ test('lists finished walks, newest first, with distance and active time', async 
 
   const list = await repo.listFinished();
   expect(list).toEqual([
-    { id: newer, sport: 'walk', startedAt: 100_000, durationMs: 30_000, distanceMeters: 0 },
-    { id: older, sport: 'walk', startedAt: 0, durationMs: 60_000, distanceMeters: expect.closeTo(84, 0) },
+    { id: newer, name: null, sport: 'walk', startedAt: 100_000, durationMs: 30_000, distanceMeters: 0 },
+    { id: older, name: null, sport: 'walk', startedAt: 0, durationMs: 60_000, distanceMeters: expect.closeTo(84, 0) },
   ]);
 });
 
@@ -274,5 +276,27 @@ describe('sharing', () => {
     expect(await repo.listHiddenPlaces()).toEqual([hidden]);
     await repo.deleteAll();
     expect(await count(db, 'hidden_places')).toBe(0);
+  });
+});
+
+describe('name and notes', () => {
+  test('are kept, shown in the list, and can be removed again', async () => {
+    const repo = await openWalkRepository(openTestDatabase());
+    const id = await repo.start(0, 'walk');
+    await repo.finish(id, 9000);
+    expect(await repo.get(id)).toMatchObject({ name: null, notes: null });
+    await repo.describe(id, { name: 'Around the lake', notes: 'Two swans.\nWindy.' });
+    expect(await repo.get(id)).toMatchObject({ name: 'Around the lake', notes: 'Two swans.\nWindy.' });
+    expect(await repo.listFinished()).toMatchObject([{ name: 'Around the lake' }]);
+    await repo.describe(id, { name: null, notes: null });
+    expect(await repo.get(id)).toMatchObject({ name: null, notes: null });
+  });
+
+  test('activities from version 0.8 have none', async () => {
+    const db = openTestDatabase();
+    await migrate(db, MIGRATIONS.slice(0, 4));
+    await db.execAsync("INSERT INTO walks (id, status, started_at, ended_at, sport) VALUES (1, 'finished', 0, 9000, 'ride')");
+    const repo = await openWalkRepository(db);
+    expect(await repo.get(1)).toMatchObject({ sport: 'ride', name: null, notes: null });
   });
 });

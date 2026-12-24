@@ -13,6 +13,8 @@ const point = (seconds: number, more: Partial<GeoPoint> = {}): GeoPoint => {
 };
 const ride: Walk = {
   id: 1,
+  name: null,
+  notes: null,
   sport: 'ride',
   status: 'finished',
   startedAt: START,
@@ -35,6 +37,8 @@ function read(gpx: string) {
     return value === null ? null : Number(value);
   };
   return all(root, 'trk').map((track) => ({
+    name: text(track, 'name'),
+    notes: text(track, 'desc'),
     type: text(track, 'type'),
     steps: number(track, 'aibo:steps'),
     segments: all(track, 'trkseg').map((segment) => ({
@@ -78,4 +82,13 @@ test('writes small numbers without an exponent, which GPX does not allow', () =>
 
 test('does not contain the id on the server', () => {
   expect(gpxTrack(ride)).not.toContain('must-not-be');
+});
+
+test('has the name and notes as they were typed', () => {
+  const name = 'Tom & "Ann" <3';
+  const notes = 'First line\nSecond ]]> line \u0007\u{1F6B6}';
+  const [track] = read(GPX_START + gpxTrack({ ...ride, name, notes }) + GPX_END);
+  // A control character is not allowed in XML and is left out.
+  expect(track).toMatchObject({ name, notes: 'First line\nSecond ]]> line \u{1F6B6}' });
+  expect(read(GPX_START + gpxTrack(ride) + GPX_END)[0]).toMatchObject({ name: expect.stringMatching(/ ride$/), notes: null });
 });

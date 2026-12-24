@@ -1,3 +1,4 @@
+import type { Description } from '@/domain/description';
 import type { HiddenPlace } from '@/domain/hideEnds';
 import type { Sport } from '@/domain/sports';
 import type { GeoPoint, Recording } from '@/domain/types';
@@ -6,7 +7,7 @@ import type { StepReading } from '@/steps/types';
 export type WalkStatus = 'recording' | 'paused' | 'finished';
 
 /** One activity of any sport. Named when there were only walks. */
-export interface Walk extends Recording {
+export interface Walk extends Recording, Description {
   id: number;
   status: WalkStatus;
   startedAt: number;
@@ -18,6 +19,7 @@ export interface Walk extends Recording {
 
 export interface WalkSummary {
   id: number;
+  name: string | null;
   sport: Sport;
   startedAt: number;
   durationMs: number;
@@ -34,6 +36,7 @@ export interface WalkRepository {
   get(walkId: number): Promise<Walk | null>;
   findUnfinished(): Promise<Walk | null>;
   listFinished(): Promise<WalkSummary[]>;
+  describe(walkId: number, description: Description): Promise<void>;
   saveSteps(walkId: number, steps: StepReading): Promise<void>;
   /** The id of this walk on the server. Made on first use and then kept, so there is at most one copy. */
   getShareId(walkId: number): Promise<string>;

@@ -1,8 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { nameByTime } from '@/domain/calendar';
+import { titleOf } from '@/domain/description';
 import { activeDurationMs, describePace, formatClimb, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import { isOnFoot } from '@/domain/sports';
 import { computeTrack } from '@/domain/track';
@@ -18,7 +18,7 @@ import { deleteWithShared } from '@/ui/deleteShared';
 import { useLoadOnShow } from '@/ui/hooks';
 import { ACCOUNT_PROBLEMS, confirmDelete, confirmExport, describeSteps } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
-import { radius, space, useTheme } from '@/ui/theme';
+import { radius, space, type, useTheme } from '@/ui/theme';
 
 export default function WalkScreen() {
   const theme = useTheme();
@@ -96,7 +96,7 @@ export default function WalkScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: nameByTime(walk.startedAt, sport) }} />
+      <Stack.Screen options={{ title: titleOf(walk) }} />
       <View style={styles.map}>
         {track.lines.length > 0 ? (
           <MapView lines={track.lines} view="whole-route" bottomInset={radius.sheet} />
@@ -120,6 +120,7 @@ export default function WalkScreen() {
           {isOnFoot(sport) && <Stat even label="Steps" value={stepText?.value ?? '–'} />}
         </Row>
         {stepText && <Body>{stepText.note}</Body>}
+        {walk.notes && <Text style={[type.body, { color: theme.text }]}>{walk.notes}</Text>}
         {shared === 'yes' && <Body>Friends see this, without its start and end.</Body>}
         {shared === 'unknown' && (
           <Body>
@@ -137,6 +138,13 @@ export default function WalkScreen() {
               onPress={() => router.push({ pathname: '/share/[id]', params: { id: String(id) } })}
             />
           )}
+        </Row>
+        <Row>
+          <Button
+            label="Name and notes"
+            kind="plain"
+            onPress={() => router.push({ pathname: '/edit/[id]', params: { id: String(id) } })}
+          />
         </Row>
         <Row>
           <Button

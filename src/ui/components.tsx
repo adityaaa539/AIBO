@@ -166,9 +166,13 @@ interface FieldProps {
   onChangeText: (text: string) => void;
   /** For codes and usernames: no capital letters or corrections from the keyboard. */
   plain?: boolean;
+  /** The most characters that can be typed. */
+  limit?: number;
+  /** Room for longer texts. */
+  lines?: number;
 }
 
-export function Field({ label, value, onChangeText, plain = false }: FieldProps) {
+export function Field({ label, value, onChangeText, plain = false, limit, lines = 1 }: FieldProps) {
   const theme = useTheme();
   return (
     <TextInput
@@ -180,7 +184,9 @@ export function Field({ label, value, onChangeText, plain = false }: FieldProps)
       onChangeText={onChangeText}
       autoCapitalize={plain ? 'none' : undefined}
       autoCorrect={!plain}
-      style={[styles.field, { color: theme.text, backgroundColor: theme.raised }]}
+      maxLength={limit}
+      multiline={lines > 1}
+      style={[styles.field, lines > 1 && { ...styles.longField, minHeight: 22 * lines + 2 * space.medium }, { color: theme.text, backgroundColor: theme.raised }]}
     />
   );
 }
@@ -232,6 +238,7 @@ const styles = StyleSheet.create({
   evenStat: { flexBasis: 0 },
   card: { gap: space.medium, padding: space.large, borderRadius: radius.card },
   field: { minHeight: 52, paddingHorizontal: space.large, borderRadius: radius.small, fontSize: 17 },
+  longField: { paddingVertical: space.medium, lineHeight: 22, textAlignVertical: 'top' },
   avatar: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: space.medium },
 });

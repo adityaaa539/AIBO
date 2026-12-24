@@ -2,7 +2,7 @@ import type { Sport } from '@/domain/sports';
 
 import { weekDistance } from '../week';
 
-const walk = (startedAt: Date, distanceMeters: number, sport: Sport = 'walk') => ({ id: 1, sport, startedAt: startedAt.getTime(), durationMs: 1, distanceMeters });
+const walk = (startedAt: Date, distanceMeters: number, sport: Sport = 'walk') => ({ id: 1, name: null, sport, startedAt: startedAt.getTime(), durationMs: 1, distanceMeters });
 
 test('adds up the walks since Monday, rounded to 100 m', () => {
   const now = new Date(2026, 11, 23, 12).getTime();

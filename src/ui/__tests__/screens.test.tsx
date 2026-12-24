@@ -10,6 +10,7 @@ import MapsScreen from '@/app/(tabs)/maps';
 import RecordScreen from '@/app/(tabs)/record';
 import YouScreen from '@/app/(tabs)/you';
 import ProfileScreen from '@/app/profile';
+import EditScreen from '@/app/edit/[id]';
 import SettingsScreen from '@/app/settings';
 import ShareScreen from '@/app/share/[id]';
 import SharedWalkScreen from '@/app/shared/[id]';
@@ -62,6 +63,7 @@ const routes = {
   '(tabs)/you': YouScreen,
   profile: ProfileScreen,
   settings: SettingsScreen,
+  'edit/[id]': EditScreen,
   'walk/[id]': WalkScreen,
   'share/[id]': ShareScreen,
   'shared/[id]': SharedWalkScreen,
@@ -463,6 +465,49 @@ test('shows a readable message when storage cannot be opened', async () => {
   await open();
   expect(await screen.findByText(/disk is full/)).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+});
+
+describe('name and notes', () => {
+  test('can be added and are shown on the page and in the list', async () => {
+    await open(`/walk/${await saveWalk()}`);
+    await press('Name and notes');
+    await user.type(await screen.findByLabelText('Name (optional)'), 'Around the lake');
+    await user.type(screen.getByLabelText('Notes (optional)'), 'Two swans.');
+    expect(screen.getByText(/Only you see/)).toBeOnTheScreen();
+    await press('Save');
+    expect(await screen.findByText('Two swans.')).toBeOnTheScreen();
+    expect(screen).toHavePathname('/walk/1');
+    expect(await mockServices.repository.listFinished()).toMatchObject([{ name: 'Around the lake' }]);
+  });
+
+  test('start with what is saved, and stay when saving fails', async () => {
+    const id = await saveWalk();
+    await mockServices.repository.describe(id, { name: 'Old name', notes: null });
+    await open(`/edit/${id}`);
+    const field = await screen.findByLabelText('Name (optional)');
+    expect(field.props.value).toBe('Old name');
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.spyOn(mockServices.repository, 'describe').mockRejectedValue(new Error('disk is full'));
+    await user.type(field, ' 2');
+    await press('Save');
+    expect(Alert.alert).toHaveBeenCalledWith('Not saved', expect.any(String));
+    expect(screen.getByLabelText('Name (optional)').props.value).toBe('Old name 2');
+  });
+
+  test('an activity that no longer exists', async () => {
+    await open('/edit/99');
+    expect(await screen.findByText('This activity no longer exists.')).toBeOnTheScreen();
+  });
+
+  test('friends get neither of them', async () => {
+    Object.assign(online, { userId: 'me', profile: asha });
+    const id = await saveWalk();
+    await mockServices.repository.describe(id, { name: 'Secret name', notes: 'Secret notes' });
+    await open(`/share/${id}`);
+    await press('Share');
+    expect(online.walks).toHaveLength(1);
+    expect(JSON.stringify(online.walks)).not.toContain('Secret');
+  });
 });
 
 describe('export', () => {

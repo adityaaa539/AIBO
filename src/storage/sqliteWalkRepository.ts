@@ -9,6 +9,8 @@ import type { SqlDatabase, SqlValue, Walk, WalkRepository, WalkStatus } from './
 
 interface WalkRow {
   id: number;
+  name: string | null;
+  notes: string | null;
   sport: Sport;
   status: WalkStatus;
   started_at: number;
@@ -68,6 +70,8 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
 
   const toWalk = async (row: WalkRow): Promise<Walk> => ({
     id: row.id,
+    name: row.name,
+    notes: row.notes,
     sport: row.sport,
     status: row.status,
     startedAt: row.started_at,
@@ -199,6 +203,7 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
         }
         summaries.push({
           id: row.id,
+          name: row.name,
           sport: row.sport,
           startedAt: row.started_at,
           durationMs: row.duration_ms,
@@ -206,6 +211,10 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
         });
       }
       return summaries;
+    },
+
+    describe: async (walkId, { name, notes }) => {
+      await write(() => db.runAsync('UPDATE walks SET name = ?, notes = ? WHERE id = ?', [name, notes, walkId]));
     },
 
     saveSteps: async (walkId, { count, sources, readAt }: StepReading) => {
