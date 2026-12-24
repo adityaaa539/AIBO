@@ -1,13 +1,16 @@
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
 
+import { SPORTS } from '@/domain/sports';
 import type { Place } from '@/domain/types';
 
 import {
   SocialError,
   type FriendsBackend,
+  type Profile,
   type SharedWalkSummary,
   type SharingBackend,
   type SocialBackend,
+  type SocialProblem,
 } from './types';
 
 interface Options {
@@ -27,12 +30,30 @@ function checkAuth(error: unknown) {
   if (error) throw new SocialError(isAuthRetryableFetchError(error) ? 'offline' : 'failed', error);
 }
 
+/** What the functions in the database say, see supabase/migrations. */
+const REFUSALS: Record<string, SocialProblem | undefined> = {
+  'invite not valid': 'invite-not-valid',
+  'too many shared walks': 'sharing-full',
+};
+
 /** Status 0 means that no answer came back. */
 function checkData({ error, status }: { error: unknown; status: number }) {
   if (!error) return;
-  const isInvite = (error as { message?: string }).message === 'invite not valid';
-  throw new SocialError(status === 0 ? 'offline' : isInvite ? 'invite-not-valid' : 'failed', error);
+  const refusal = REFUSALS[(error as { message?: string }).message ?? ''];
+  throw new SocialError(status === 0 ? 'offline' : (refusal ?? 'failed'), error);
 }
+
+interface ProfileRow {
+  display_name: string;
+  username: string | null;
+  sports: string[];
+}
+const PROFILE_COLUMNS = 'display_name, username, sports';
+const toProfile = (row: ProfileRow): Profile => ({
+  name: row.display_name,
+  username: row.username,
+  sports: SPORTS.filter((sport) => row.sports.includes(sport)),
+});
 
 interface SharedWalkRow {
   id: string;
@@ -129,14 +150,19 @@ function createBackend(client: SupabaseClient): Backend {
       checkAuth(error);
     },
 
-    async getName(userId) {
-      const result = await client.from('profiles').select('display_name').eq('id', userId).maybeSingle();
+    async getProfile(userId) {
+      const result = await client.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).maybeSingle();
       checkData(result);
-      return result.data?.display_name ?? null;
+      return result.data && toProfile(result.data as ProfileRow);
     },
 
-    async saveName(userId, name) {
-      checkData(await client.from('profiles').upsert({ id: userId, display_name: name }));
+    async saveProfile(userId, { name, username, sports }) {
+      // Parts that are undefined are not sent, and keep their value.
+      const result = await client
+        .from('profiles')
+        .upsert({ id: userId, display_name: name, username, sports });
+      if (result.error?.code === UNIQUE_VIOLATION) throw new SocialError('username-taken', result.error);
+      checkData(result);
     },
 
     async deleteAccount() {
@@ -147,14 +173,14 @@ function createBackend(client: SupabaseClient): Backend {
       // The database only returns my own friendships, and the names of friends and people I blocked.
       const [friendships, profiles] = await Promise.all([
         client.from('friendships').select('person_a, person_b'),
-        client.from('profiles').select('id, display_name'),
+        client.from('profiles').select(`id, ${PROFILE_COLUMNS}`),
       ]);
       checkData(friendships);
       checkData(profiles);
       const friendIds = new Set(friendships.data?.flatMap((pair) => [pair.person_a, pair.person_b]));
       const others = (profiles.data ?? [])
         .filter((profile) => profile.id !== userId)
-        .map((profile) => ({ id: profile.id as string, name: profile.display_name as string }))
+        .map((profile) => ({ id: profile.id as string, ...toProfile(profile as ProfileRow) }))
         .sort((a, b) => a.name.localeCompare(b.name));
       return {
         friends: others.filter(({ id }) => friendIds.has(id)),

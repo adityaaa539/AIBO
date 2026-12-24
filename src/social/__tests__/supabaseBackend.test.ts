@@ -56,25 +56,39 @@ test('sends the Google token with the nonce and remembers the person', async () 
   expect(stored.size).toBe(1);
 });
 
-test('reads and saves the name as the signed-in person', async () => {
+test('reads and saves the profile as the signed-in person', async () => {
   const { backend, requests } = setup({
     ...SIGN_IN,
-    '/rest/v1/profiles?select': { body: [{ display_name: 'Asha' }] },
+    // A newer version of the app may know more sports.
+    '/rest/v1/profiles?select': { body: [{ display_name: 'Asha', username: 'asha', sports: ['swim', 'walk'] }] },
     '/rest/v1/profiles': { status: 201, body: null },
   });
   await backend.signIn('id-token', 'nonce');
-  expect(await backend.getName('me')).toBe('Asha');
-  await backend.saveName('me', 'Asha M');
-  const [, read, save] = requests;
+  expect(await backend.getProfile('me')).toEqual({ name: 'Asha', username: 'asha', sports: ['walk'] });
+  await backend.saveProfile('me', { name: 'Asha M' });
+  await backend.saveProfile('me', { name: 'Asha M', username: null, sports: ['ride'] });
+  const [, read, first, second] = requests;
   expect(read.path).toContain('id=eq.me');
   expect(read.headers.get('authorization')).toBe('Bearer access');
-  expect(save).toMatchObject({ method: 'POST', body: { id: 'me', display_name: 'Asha M' } });
+  // What did not change is not sent, so it cannot be lost.
+  expect(first).toMatchObject({ method: 'POST' });
+  expect(first.body).toEqual({ id: 'me', display_name: 'Asha M' });
+  expect(second.body).toEqual({ id: 'me', display_name: 'Asha M', username: null, sports: ['ride'] });
 });
 
-test('a new person has no name', async () => {
+test('a new person has no profile', async () => {
   const { backend } = setup({ ...SIGN_IN, '/rest/v1/profiles?select': { body: [] } });
   await backend.signIn('id-token', 'nonce');
-  expect(await backend.getName('me')).toBeNull();
+  expect(await backend.getProfile('me')).toBeNull();
+});
+
+test('says when a username is taken', async () => {
+  const { backend } = setup({
+    '/rest/v1/profiles': { status: 409, body: { code: '23505', message: 'duplicate key' } },
+  });
+  await expect(backend.saveProfile('me', { name: 'Asha', username: 'ben' })).rejects.toMatchObject({
+    problem: 'username-taken',
+  });
 });
 
 test('deletes the account and then forgets it on this phone', async () => {
@@ -98,7 +112,7 @@ test('tells a missing connection from other failures', async () => {
     '/rest/v1/rpc': { status: 403, body: { code: '42501', message: 'permission denied' } },
   });
   await expect(backend.signIn('id-token', 'nonce')).rejects.toMatchObject({ problem: 'failed' });
-  await expect(backend.getName('me')).rejects.toMatchObject({ problem: 'offline' });
+  await expect(backend.getProfile('me')).rejects.toMatchObject({ problem: 'offline' });
   await expect(backend.deleteAccount()).rejects.toMatchObject({ problem: 'failed' });
 });
 
@@ -116,7 +130,7 @@ describe('an expired sign-in', () => {
   const expired = async (answers: Record<string, Answer>) => {
     const all: Record<string, Answer> = {
       '/auth/v1/token?grant_type=id_token': { body: session(-10) },
-      '/rest/v1/profiles?select': { body: [{ display_name: 'Asha' }] },
+      '/rest/v1/profiles?select': { body: [{ display_name: 'Asha', username: null, sports: [] }] },
       ...answers,
     };
     const context = setup(all);
@@ -131,7 +145,7 @@ describe('an expired sign-in', () => {
   ])('says so at once %s, and stays signed in', async (_, answer) => {
     const { backend, stored } = await expired({ [RENEW]: answer });
     await expect(backend.getUserId()).rejects.toMatchObject({ problem: 'offline' });
-    await expect(backend.getName('me')).rejects.toMatchObject({ problem: 'offline' });
+    await expect(backend.getProfile('me')).rejects.toMatchObject({ problem: 'offline' });
     await expect(backend.signOut()).rejects.toMatchObject({ problem: 'offline' });
     expect(stored.size).toBe(1);
   });
@@ -141,7 +155,7 @@ describe('an expired sign-in', () => {
     await expect(backend.getUserId()).rejects.toMatchObject({ problem: 'offline' });
     answers[RENEW] = { body: { ...session(), access_token: 'renewed' } };
     expect(await backend.getUserId()).toBe('me');
-    expect(await backend.getName('me')).toBe('Asha');
+    expect(await backend.getProfile('me')).toMatchObject({ name: 'Asha' });
     expect(requests.at(-1)?.headers.get('authorization')).toBe('Bearer renewed');
   });
 
@@ -173,17 +187,20 @@ describe('friends', () => {
       '/rest/v1/friendships?select': { body: [{ person_a: 'ben', person_b: 'me' }, { person_a: 'me', person_b: 'zoe' }] },
       '/rest/v1/profiles?select': {
         body: [
-          { id: 'zoe', display_name: 'Asha' },
-          { id: 'me', display_name: 'Me' },
-          { id: 'eve', display_name: 'Eve' },
-          { id: 'ben', display_name: 'Ben' },
+          { id: 'zoe', display_name: 'Asha', username: 'asha', sports: ['hike'] },
+          { id: 'me', display_name: 'Me', username: null, sports: [] },
+          { id: 'eve', display_name: 'Eve', username: null, sports: [] },
+          { id: 'ben', display_name: 'Ben', username: null, sports: [] },
         ],
       },
     });
     await backend.signIn('id-token', 'nonce');
     expect(await backend.listPeople('me')).toEqual({
-      friends: [{ id: 'zoe', name: 'Asha' }, { id: 'ben', name: 'Ben' }],
-      blocked: [{ id: 'eve', name: 'Eve' }],
+      friends: [
+        { id: 'zoe', name: 'Asha', username: 'asha', sports: ['hike'] },
+        { id: 'ben', name: 'Ben', username: null, sports: [] },
+      ],
+      blocked: [{ id: 'eve', name: 'Eve', username: null, sports: [] }],
     });
   });
 
@@ -239,6 +256,15 @@ describe('shared walks', () => {
   test('sending the same walk again after a lost answer is fine', async () => {
     const { backend } = setup({ '/rest/v1/shared_walks': { status: 409, body: { code: '23505', message: 'duplicate key' } } });
     await backend.shareWalk('me', 'walk', { walkedOn: '2026-12-23', distanceMeters: 1, durationSeconds: 1, lines: [] });
+  });
+
+  test('says when there is no more room', async () => {
+    const { backend } = setup({
+      '/rest/v1/shared_walks': { status: 400, body: { code: 'P0001', message: 'too many shared walks' } },
+    });
+    await expect(
+      backend.shareWalk('me', 'walk', { walkedOn: '2026-12-23', distanceMeters: 1, durationSeconds: 1, lines: [] }),
+    ).rejects.toMatchObject({ problem: 'sharing-full' });
   });
 
   test('lists the latest walks without their routes', async () => {

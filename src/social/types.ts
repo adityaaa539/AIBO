@@ -1,6 +1,7 @@
 import type { SharedRoute } from '@/domain/share';
+import type { Sport } from '@/domain/sports';
 
-export type SocialProblem = 'offline' | 'failed' | 'invite-not-valid';
+export type SocialProblem = 'offline' | 'failed' | 'invite-not-valid' | 'username-taken' | 'sharing-full';
 
 /** Thrown by a SocialBackend. */
 export class SocialError extends Error {
@@ -24,20 +25,31 @@ export interface GoogleSignIn {
   signOut(): Promise<void>;
 }
 
+/** What friends see of a person. */
+export interface Profile {
+  name: string;
+  /** Unique, without the @. */
+  username: string | null;
+  sports: Sport[];
+}
+
 /** The server side of accounts. Each function throws a SocialError when it does not work. */
 export interface SocialBackend {
   /** The signed-in person, or null. */
   getUserId(): Promise<string | null>;
   signIn(idToken: string, nonce: string): Promise<void>;
   signOut(): Promise<void>;
-  getName(userId: string): Promise<string | null>;
-  saveName(userId: string, name: string): Promise<void>;
+  /** Null until a name is chosen. */
+  getProfile(userId: string): Promise<Profile | null>;
+  /** Creates the profile, or changes only the given parts. */
+  saveProfile(userId: string, changes: ProfileChanges): Promise<void>;
   deleteAccount(): Promise<void>;
 }
 
-export interface Person {
+export type ProfileChanges = Pick<Profile, 'name'> & Partial<Profile>;
+
+export interface Person extends Profile {
   id: string;
-  name: string;
 }
 
 /** Each function throws a SocialError when it does not work. */

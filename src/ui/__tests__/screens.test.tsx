@@ -9,6 +9,7 @@ import HomeScreen from '@/app/(tabs)/index';
 import MapsScreen from '@/app/(tabs)/maps';
 import RecordScreen from '@/app/(tabs)/record';
 import YouScreen from '@/app/(tabs)/you';
+import ProfileScreen from '@/app/profile';
 import SettingsScreen from '@/app/settings';
 import ShareScreen from '@/app/share/[id]';
 import SharedWalkScreen from '@/app/shared/[id]';
@@ -19,7 +20,14 @@ import { createWalkSession } from '@/recording/walkSession';
 import type { Services } from '@/services';
 import type { LiveStepsAccess } from '@/steps/liveSteps';
 import { createAccount } from '@/social/account';
-import { SocialError, type GoogleResult, type Person, type SharedWalk, type WeekEntry } from '@/social/types';
+import {
+  SocialError,
+  type GoogleResult,
+  type Person,
+  type Profile,
+  type SharedWalk,
+  type WeekEntry,
+} from '@/social/types';
 import { createStepMeter } from '@/steps/stepMeter';
 import type { StepAccess } from '@/steps/types';
 import { openTestDatabase } from '@/storage/__tests__/testDatabase';
@@ -51,6 +59,7 @@ const routes = {
   '(tabs)/maps': MapsScreen,
   '(tabs)/record': RecordScreen,
   '(tabs)/you': YouScreen,
+  profile: ProfileScreen,
   settings: SettingsScreen,
   'walk/[id]': WalkScreen,
   'share/[id]': ShareScreen,
@@ -70,16 +79,24 @@ const TOKEN: GoogleResult = { kind: 'token', idToken: 'token', nonce: 'nonce' };
 const online = {
   reachable: true,
   userId: null as string | null,
-  name: null as string | null,
+  profile: null as Profile | null,
   google: TOKEN as GoogleResult,
   friends: [] as Person[],
   blocked: [] as Person[],
   walks: [] as SharedWalk[],
   week: [] as WeekEntry[],
 };
+const asha: Profile = { name: 'Asha', username: null, sports: [] };
+const person = (id: string, name: string, more: Partial<Profile> = {}): Person => ({
+  id,
+  name,
+  username: null,
+  sports: [],
+  ...more,
+});
 const move = (id: string, from: Person[], to?: Person[]) => {
-  const [person] = from.splice(from.findIndex((p) => p.id === id), 1);
-  to?.push(person);
+  const [moved] = from.splice(from.findIndex((p) => p.id === id), 1);
+  to?.push(moved);
 };
 const answer = async <T,>(value: () => T) => {
   if (!online.reachable) throw new SocialError('offline');
@@ -107,7 +124,7 @@ const walkPoints = () => Array.from({ length: 25 }, (_, i) => at(i * 3, (i * 100
 beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   Object.assign(phone, { problem: null, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
-  Object.assign(online, { reachable: true, userId: null, name: null, google: TOKEN, friends: [], blocked: [], walks: [], week: [] });
+  Object.assign(online, { reachable: true, userId: null, profile: null, google: TOKEN, friends: [], blocked: [], walks: [], week: [] });
   clock = 0;
   const repository = await openWalkRepository(openTestDatabase());
   const recorder = {
@@ -144,7 +161,7 @@ beforeEach(async () => {
       acceptInvite: (code) =>
         answer(() => {
           if (code !== 'GOODCODE22') throw new SocialError('invite-not-valid');
-          online.friends.push({ id: 'zoe', name: 'Zoe' });
+          online.friends.push(person('zoe', 'Zoe'));
         }),
       removeFriend: (_me, id) => answer(() => move(id, online.friends)),
       block: (id) => answer(() => move(id, online.friends, online.blocked)),
@@ -170,9 +187,13 @@ beforeEach(async () => {
         getUserId: async () => online.userId,
         signIn: () => answer(() => void (online.userId = 'me')),
         signOut: () => answer(() => void (online.userId = null)),
-        getName: () => answer(() => online.name),
-        saveName: (_id, name) => answer(() => void (online.name = name)),
-        deleteAccount: () => answer(() => void (online.name = null)),
+        getProfile: () => answer(() => online.profile),
+        saveProfile: (_id, changes) =>
+          answer(() => {
+            if (changes.username === 'taken') throw new SocialError('username-taken');
+            online.profile = { ...asha, ...online.profile, ...changes };
+          }),
+        deleteAccount: () => answer(() => void (online.profile = null)),
       },
     }),
   };
@@ -479,7 +500,7 @@ describe('account', () => {
     await user.type(screen.getByLabelText('Your name'), 'Asha');
     await press('Save name');
     expect(await screen.findByText(/Asha/)).toBeOnTheScreen();
-    expect(online.name).toBe('Asha');
+    expect(online.profile?.name).toBe('Asha');
   });
 
   test.each([
@@ -502,7 +523,7 @@ describe('account', () => {
   });
 
   test('without a connection a signed-in person can try again', async () => {
-    Object.assign(online, { userId: 'me', name: 'Asha', reachable: false });
+    Object.assign(online, { userId: 'me', profile: asha, reachable: false });
     await open('/friends');
     expect(await screen.findByText(/connection/)).toBeOnTheScreen();
     online.reachable = true;
@@ -517,7 +538,7 @@ describe('account', () => {
   });
 
   test('signs out in Settings', async () => {
-    Object.assign(online, { userId: 'me', name: 'Asha' });
+    Object.assign(online, { userId: 'me', profile: asha });
     await open('/settings');
     await press('Sign out');
     expect(online.userId).toBeNull();
@@ -525,22 +546,87 @@ describe('account', () => {
   });
 
   test('deletes the account after asking, and keeps the walks', async () => {
-    Object.assign(online, { userId: 'me', name: 'Asha' });
+    Object.assign(online, { userId: 'me', profile: asha });
     await saveWalk();
     await open('/settings');
     await press('Delete account');
-    expect(online.name).toBe('Asha');
+    expect(online.profile?.name).toBe('Asha');
     await confirmAlert();
-    expect(online.name).toBeNull();
+    expect(online.profile).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
     expect(await mockServices.repository.listFinished()).toHaveLength(1);
   });
 });
 
-describe('friends', () => {
+describe('profile', () => {
   beforeEach(() => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
-    Object.assign(online, { userId: 'me', name: 'Asha', friends: [{ id: 'ben', name: 'Ben' }] });
+    Object.assign(online, { userId: 'me', profile: { name: 'Asha', username: 'asha', sports: ['walk'] } });
+  });
+  const chip = (name: string) => screen.getByRole('button', { name });
+
+  test('is shown on the You tab and can be changed there', async () => {
+    await open('/you');
+    expect(await screen.findByText('@asha')).toBeOnTheScreen();
+    expect(screen.getByText('Walking')).toBeOnTheScreen();
+    await press('Edit profile');
+    expect(await screen.findByText(/Friends see/)).toBeOnTheScreen();
+    expect(chip('Walking')).toBeSelected();
+    const username = screen.getByLabelText('Username (optional)');
+    await user.clear(username);
+    await user.type(username, 'Asha_M');
+    await press('Walking');
+    await press('Hiking');
+    await press('Cycling');
+    await press('Save profile');
+    expect(await screen.findByText('@asha_m')).toBeOnTheScreen();
+    expect(screen).toHavePathname('/you');
+    expect(screen.getByText('Cycling, Hiking')).toBeOnTheScreen();
+    expect(online.profile).toEqual({ name: 'Asha', username: 'asha_m', sports: ['ride', 'hike'] });
+  });
+
+  test('keeps what was typed when the username is taken', async () => {
+    await open('/you');
+    await press('Edit profile');
+    const username = await screen.findByLabelText('Username (optional)');
+    await user.clear(username);
+    await user.type(username, 'taken');
+    await press('Save profile');
+    expect(Alert.alert).toHaveBeenCalledWith('Profile not saved', expect.stringMatching(/taken/));
+    expect(screen.getByLabelText('Username (optional)')).toHaveDisplayValue('taken');
+    expect(online.profile?.username).toBe('asha');
+  });
+
+  test('cannot save a name or username that does not work', async () => {
+    await open('/you');
+    await press('Edit profile');
+    const username = await screen.findByLabelText('Username (optional)');
+    await user.type(username, ' m');
+    expect(chip('Save profile')).toBeDisabled();
+    await user.clear(username);
+    expect(chip('Save profile')).toBeEnabled();
+    await user.clear(screen.getByLabelText('Your name'));
+    expect(chip('Save profile')).toBeDisabled();
+  });
+
+  test('without an account there is nothing to edit', async () => {
+    Object.assign(online, { userId: null });
+    await open('/you');
+    await screen.findByText('This week');
+    expect(screen.queryByRole('button', { name: 'Edit profile' })).toBeNull();
+  });
+});
+
+describe('friends', () => {
+  test('shows username and sports of a friend', async () => {
+    await open('/friends');
+    await press('Ben');
+    expect(Alert.alert).toHaveBeenCalledWith('Ben', expect.stringContaining('@ben_w · Running, Hiking'), expect.any(Array));
+  });
+
+  beforeEach(() => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    Object.assign(online, { userId: 'me', profile: asha, friends: [person('ben', 'Ben', { username: 'ben_w', sports: ['run', 'hike'] })] });
   });
 
   test('creates a code and shares it', async () => {
@@ -611,7 +697,7 @@ const bensWalk: SharedWalk = {
 describe('sharing', () => {
   beforeEach(() => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
-    Object.assign(online, { userId: 'me', name: 'Asha', friends: [{ id: 'ben', name: 'Ben' }] });
+    Object.assign(online, { userId: 'me', profile: asha, friends: [person('ben', 'Ben', { username: 'ben_w', sports: ['run', 'hike'] })] });
   });
 
   test('shows a preview, sends exactly that, and can be undone', async () => {
@@ -777,8 +863,8 @@ describe('leaderboard', () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     Object.assign(online, {
       userId: 'me',
-      name: 'Asha',
-      friends: [{ id: 'ben', name: 'Ben' }],
+      profile: asha,
+      friends: [person('ben', 'Ben', { username: 'ben_w', sports: ['run', 'hike'] })],
       week: [{ personId: 'ben', distanceMeters: 5000 }],
     });
   });

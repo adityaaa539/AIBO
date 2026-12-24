@@ -56,7 +56,7 @@ export default function FriendsScreen() {
             <Button
               label="Save name"
               disabled={busy || !tidyName(name)}
-              onPress={() => void run('Name not saved', () => account.saveName(name))}
+              onPress={() => void run('Name not saved', () => account.saveProfile({ name }))}
             />
           </Row>
         </Card>

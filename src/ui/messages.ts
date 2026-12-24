@@ -48,6 +48,8 @@ export const ACCOUNT_PROBLEMS: Record<AccountProblem, string> = {
   offline: 'No answer. Check your internet connection and try again.',
   failed: 'That did not work. Please try again later.',
   'invite-not-valid': 'This code does not work. It may be mistyped, used, expired or your own. Ask for a new one.',
+  'username-taken': 'This username is taken. Try another one.',
+  'sharing-full': 'There is no more room for shared walks. Stop sharing an older one first.',
   'no-google': 'Google sign-in is not available on this phone. It needs Google Play services.',
   'no-account': 'There is no Google account on this phone. Add one in the phone settings first.',
 };

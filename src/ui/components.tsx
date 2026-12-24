@@ -159,9 +159,11 @@ interface FieldProps {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
+  /** For codes and usernames: no capital letters or corrections from the keyboard. */
+  plain?: boolean;
 }
 
-export function Field({ label, value, onChangeText }: FieldProps) {
+export function Field({ label, value, onChangeText, plain = false }: FieldProps) {
   const theme = useTheme();
   return (
     <TextInput
@@ -171,6 +173,8 @@ export function Field({ label, value, onChangeText }: FieldProps) {
       selectionColor={theme.primary}
       value={value}
       onChangeText={onChangeText}
+      autoCapitalize={plain ? 'none' : undefined}
+      autoCorrect={!plain}
       style={[styles.field, { color: theme.text, backgroundColor: theme.raised }]}
     />
   );

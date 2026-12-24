@@ -1,5 +1,14 @@
+import type { Sport } from '@/domain/sports';
+
 import { attempt, problemOf } from './attempt';
-import type { GoogleProblem, GoogleSignIn, SocialBackend, SocialProblem } from './types';
+import type {
+  GoogleProblem,
+  GoogleSignIn,
+  Profile,
+  ProfileChanges,
+  SocialBackend,
+  SocialProblem,
+} from './types';
 
 export type AccountState =
   /** Not looked up yet. */
@@ -7,7 +16,7 @@ export type AccountState =
   | { kind: 'signed-out' }
   /** Signed in, but no name chosen yet. */
   | { kind: 'unnamed' }
-  | { kind: 'ready'; userId: string; name: string }
+  | ({ kind: 'ready'; userId: string } & Profile)
   /** Signed in, but the server did not answer. */
   | { kind: 'unreachable'; problem: SocialProblem };
 
@@ -19,7 +28,8 @@ export interface Account {
   subscribe(listener: () => void): () => void;
   refresh(): Promise<void>;
   signIn(): Promise<AccountProblem | null>;
-  saveName(name: string): Promise<AccountProblem | null>;
+  /** Takes the texts as typed. Parts that are left out stay as they are. An empty username removes it. */
+  saveProfile(input: { name: string; username?: string; sports?: Sport[] }): Promise<AccountProblem | null>;
   signOut(): Promise<AccountProblem | null>;
   /** Removes everything on the server. Walks on the phone are not touched. */
   deleteAccount(): Promise<AccountProblem | null>;
@@ -32,6 +42,12 @@ export function tidyName(input: string): string | null {
   const name = input.replace(/[\s\p{Cc}]+/gu, ' ').trim();
   const length = [...name].length;
   return length > 0 && length <= MAX_NAME_LENGTH ? name : null;
+}
+
+/** The username as it is saved, '' for none, or null if it cannot be used. The database has the same rule. */
+export function tidyUsername(input: string): string | null {
+  const username = input.trim().replace(/^@/, '').toLowerCase();
+  return username === '' || /^[a-z0-9_]{3,20}$/.test(username) ? username : null;
 }
 
 export function createAccount({
@@ -52,8 +68,8 @@ export function createAccount({
     try {
       const userId = await backend.getUserId();
       if (!userId) return setState({ kind: 'signed-out' });
-      const name = await backend.getName(userId);
-      setState(name === null ? { kind: 'unnamed' } : { kind: 'ready', userId, name });
+      const profile = await backend.getProfile(userId);
+      setState(profile ? { kind: 'ready', userId, ...profile } : { kind: 'unnamed' });
     } catch (error) {
       setState({ kind: 'unreachable', problem: problemOf(error) });
     }
@@ -76,15 +92,19 @@ export function createAccount({
       return problem;
     },
 
-    async saveName(input) {
-      const name = tidyName(input);
-      if (!name) return 'failed';
-      return attempt(async () => {
+    async saveProfile(input) {
+      const name = tidyName(input.name);
+      const username = tidyUsername(input.username ?? '');
+      if (!name || username === null) return 'failed';
+      const changes: ProfileChanges = { name };
+      if (input.username !== undefined) changes.username = username || null;
+      if (input.sports) changes.sports = input.sports;
+      const problem = await attempt(async () => {
         const userId = await backend.getUserId();
-        if (!userId) return setState({ kind: 'signed-out' });
-        await backend.saveName(userId, name);
-        setState({ kind: 'ready', userId, name });
+        if (userId) await backend.saveProfile(userId, changes);
       });
+      if (!problem) await load();
+      return problem;
     },
 
     signOut: () =>

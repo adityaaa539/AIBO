@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Share, StyleSheet, Text } from 'react-native';
 
+import { listSports } from '@/domain/sports';
 import { attempt } from '@/social/attempt';
 import type { Person, SharedWalkSummary, SocialProblem, WeekEntry } from '@/social/types';
 import { weekDistance } from '@/social/week';
@@ -72,16 +73,18 @@ export function FriendsHome({ userId }: { userId: string }) {
     else await load();
   };
 
-  const choose = ({ id, name }: Person) =>
+  const choose = ({ id, name, username, sports }: Person) => {
+    const about = [username && `@${username}`, listSports(sports)].filter(Boolean).join(' · ');
     Alert.alert(
       name,
-      'After removing, neither of you sees what the other shared. Blocking also stops new invites between you.',
+      `${about && `${about}\n\n`}After removing, neither of you sees what the other shared. Blocking also stops new invites between you.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Remove', onPress: () => void run('Not removed', () => backend.removeFriend(userId, id)) },
         { text: 'Block', style: 'destructive', onPress: () => void run('Not blocked', () => backend.block(id)) },
       ],
     );
+  };
 
   return (
     <>

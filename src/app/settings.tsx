@@ -58,7 +58,7 @@ export default function SettingsScreen() {
   const deleteAccount = () =>
     confirmDelete(
       'Delete your account?',
-      'Your name, friends and everything you shared will be deleted from the server. Walks on this phone stay. This cannot be undone.',
+      'Your profile, friends and everything you shared will be deleted from the server. Walks on this phone stay. This cannot be undone.',
       async () => {
         const problem = await account.deleteAccount();
         if (problem) throw new Error(problem);
