@@ -3,6 +3,7 @@ import Storage from 'expo-sqlite/kv-store';
 
 import nativeGoogleSignIn from '../modules/google-sign-in';
 
+import type { GeoPoint } from './domain/types';
 import { expoFileSharer } from './export/expoFileSharer';
 import type { FileSharer } from './export/types';
 import { expoPlaceFinder, type PlaceFinder } from './location/currentPlace';
@@ -41,11 +42,23 @@ export interface Services {
   sharing: SharingBackend;
 }
 
+/** With EXPO_PUBLIC_SIMULATE=1 a development build records an invented route. A release cannot do this. */
+function chooseRecorder(): LocationRecorder {
+  if (__DEV__ && process.env.EXPO_PUBLIC_SIMULATE === '1') {
+    // Only loaded here, so that it is left out of a release.
+    const { createSimulatedRecorder } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require('./recording/simulatedRecorder') as typeof import('./recording/simulatedRecorder');
+    return createSimulatedRecorder(receive);
+  }
+  return expoLocationRecorder;
+}
+
 async function createServices(): Promise<Services> {
   const repository = await openWalkRepository(await openDatabaseAsync('walks.db'));
   // An exported file holds exact routes, so it does not stay longer than needed.
   expoFileSharer.clear().catch((error: unknown) => console.warn('Old exports were not deleted', error));
-  const recorder = expoLocationRecorder;
+  const recorder = chooseRecorder();
   const session = createWalkSession({ repository, recorder });
   const social = createSupabaseBackend({ url: SUPABASE_URL, key: SUPABASE_KEY, storage: Storage });
   return {
@@ -77,4 +90,5 @@ export function getServices(): Promise<Services> {
   return services;
 }
 
-handleRecordedPoints(async (points) => (await getServices()).session.receive(points));
+const receive = async (points: GeoPoint[]) => (await getServices()).session.receive(points);
+handleRecordedPoints(receive);
