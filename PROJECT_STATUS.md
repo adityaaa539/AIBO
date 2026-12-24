@@ -1,6 +1,7 @@
 # Project status
 
-Last checked against the code: **2026-12-24**, app version **0.5.1** (version code 7).
+Last checked against the code: **2026-12-24**, source version **0.5.1** (version code 7). **The latest
+APK is 0.5.0**, the build of 0.5.1 was stopped before it finished.
 
 Read this file before changing anything, and update it in the same commit as the change. How to build and
 run is in [README.md](README.md). Why things are the way they are is in [docs/](docs/).
@@ -46,14 +47,23 @@ AIBO is an ongoing product, not a blank project.
 
 ## Incomplete features
 
-- **Stage 4 (Smart):** goals and weekly summaries. Nothing is built.
+- **Goals and weekly summaries** (the old Stage 4). Nothing is built.
 - **iOS:** never built or tested. Steps and Google sign-in have no iOS version.
 - **Google Play:** no store listing, privacy policy or web page for account deletion. The last two are
   required for apps with accounts.
 
 ## Known bugs
 
-None known at the moment. Much has not been tried outdoors or with two people yet, see above.
+Found in the audit of 2026-12-24, **not fixed yet**. All details: [TECHNICAL_DEBT.md](docs/audit/TECHNICAL_DEBT.md).
+
+| ID | Bug | Evidence |
+| --- | --- | --- |
+| T1 | A walk can be shared twice. "Stop sharing" and "Delete walk" then remove only the newer copy, and friends still see the first. The first can be removed on the Friends tab. | Reproduced |
+| T2 | No warning when GPS is lost or location is switched off during a walk | Seen in the code |
+| T6 | History stays blank if loading fails, the walk page too | Reproduced for History |
+| T7 | The database accepts impossible shared walks from a modified app | Reproduced |
+| T12 | A shared walk older than the latest 50 cannot be stopped alone if it was deleted "here only" | Seen in the code |
+
 Limits that are not bugs are listed in the README under "Known limits".
 
 | Fixed in | Bug | Cause | Fix |
@@ -113,7 +123,8 @@ Checked from outside on 2026-12-23: without signing in, every table and function
 
 **Development**
 
-1. Fix what the outdoor tests and the test with two people show.
+1. Fix T1, T2 and T6, save altitude and speed (T4), then build a new APK. Waiting for approval.
+2. Fix what the outdoor tests and the test with two people show.
 
 **For the owner**
 
@@ -124,9 +135,10 @@ Checked from outside on 2026-12-23: without signing in, every table and function
 
 ## Next development phase
 
-**Stage 4, Smart: goals and AI weekly summaries.** Not planned in detail and not approved. Before the plan:
+**Proposed: phase 0 of [UPGRADE_ROADMAP.md](docs/audit/UPGRADE_ROADMAP.md), "Trust what exists".** Waiting for the
+owner's approval and the product vision. The goals and weekly summaries of the old Stage 4 are now part of
+phases 3 and 4 there.
 
-- The outdoor tests should be done, because goals and summaries use the recorded distances and steps.
-- To decide: which goals (steps, distance or walks a week), whether a summary really needs AI or can be
-  calculated on the phone, what data would leave the phone, and what it would cost.
-- To reuse: `loadTodaySteps`, `weekDistance` and `weekStart`, `listFinished`, and the step meter.
+The audit: [project](docs/audit/EXISTING_PROJECT_AUDIT.md) · [features](docs/audit/FEATURE_STATUS.md) ·
+[architecture](docs/audit/ARCHITECTURE_REVIEW.md) · [technical debt](docs/audit/TECHNICAL_DEBT.md) ·
+[product gaps](docs/audit/PRODUCT_GAP_ANALYSIS.md)
