@@ -131,7 +131,7 @@ Checked from outside on 2026-12-23: without signing in, every table and function
 **Development**
 
 1. Rest of phase 1: profile with user name and sports, stricter database checks. Email sign-up depends on the owner.
-2. Look at the dark map style on a phone. It could not be loaded in the development environment.
+2. Read the dark map outdoors in sunlight. Parks stand out less than in the old light style.
 3. Fix what the outdoor tests and the test with two people show.
 
 **For the owner**
