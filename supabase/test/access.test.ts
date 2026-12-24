@@ -17,12 +17,16 @@ const names = async (viewer: Person) =>
   );
 const rowsSeen = async (viewer: Person, table: string, owner: Person) =>
   (await viewer.run(`select 1 from ${table} where owner = $1`, [owner.id])).rows.length;
-const putWeek = (who: Person, owner = who, distance = 9000) =>
+/** Written the way the app's requests arrive: every sent column is also updated. */
+const putWeek = (who: Person, owner = who, distance = 9000, weeksAgo = 0) =>
   who.run(
-    `insert into weekly_distances (owner, week_start, distance_m) values ($1, '2026-12-21', $2)
-     on conflict (owner, week_start) do update set distance_m = excluded.distance_m`,
-    [owner.id, distance],
+    `insert into weekly_distances (owner, week_start, distance_m)
+     values ($1, date_trunc('week', now())::date - 7 * $3::int, $2)
+     on conflict (owner, week_start) do update
+     set owner = excluded.owner, week_start = excluded.week_start, distance_m = excluded.distance_m`,
+    [owner.id, distance, weeksAgo],
   );
+const dayFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 describe('without signing in', () => {
   test.each(TABLES)('%s cannot be read or changed', async (table) => {
@@ -214,4 +218,167 @@ describe('limits', () => {
     );
     await expect(world.share(asha)).rejects.toThrow(/too many shared walks/);
   });
+});
+
+describe('profiles', () => {
+  const setUsername = (who: Person, username: string | null) =>
+    who.run('update profiles set username = $1 where id = $2', [username, who.id]);
+
+  test('the name can be saved the way version 0.6.0 does it, and keeps the rest', async () => {
+    const asha = await world.person('Asha16');
+    await asha.run(`update profiles set username = 'asha_16', sports = '{walk,hike}'`);
+    await asha.run(
+      `insert into profiles (id, display_name) values ($1, 'New name')
+       on conflict (id) do update set id = excluded.id, display_name = excluded.display_name`,
+      [asha.id],
+    );
+    expect((await asha.run('select display_name, username, sports from profiles')).rows).toEqual([
+      { display_name: 'New name', username: 'asha_16', sports: ['walk', 'hike'] },
+    ]);
+  });
+
+  test('usernames are 3 to 20 small letters, digits or underscores', async () => {
+    const asha = await world.person('Asha17');
+    for (const username of ['', 'ab', 'x'.repeat(21), 'Asha', 'as ha', 'asha!', 'åsa', 'asha\n']) {
+      await expect(setUsername(asha, username)).rejects.toThrow(/check constraint/);
+    }
+    for (const username of ['abc', 'x'.repeat(20), '17_asha', null, null]) await setUsername(asha, username);
+  });
+
+  test('a username belongs to one person', async () => {
+    const [asha, eve] = [await world.person('Asha18'), await world.person('Eve18')];
+    await setUsername(asha, 'asha18');
+    await expect(setUsername(eve, 'asha18')).rejects.toThrow(/unique constraint/);
+    await setUsername(asha, null);
+    await setUsername(eve, 'asha18');
+  });
+
+  test('friends see username and sports, strangers do not', async () => {
+    const [asha, ben, eve] = [await world.person('Asha19'), await world.person('Ben19'), await world.person('Eve19')];
+    await world.befriend(asha, ben);
+    await asha.run(`update profiles set username = 'asha19', sports = '{ride}' where id = $1`, [asha.id]);
+    const look = async (who: Person) =>
+      (await who.run('select username, sports from profiles where id = $1', [asha.id])).rows;
+    expect(await look(ben)).toEqual([{ username: 'asha19', sports: ['ride'] }]);
+    expect(await look(eve)).toEqual([]);
+  });
+
+  test('only a few known sports', async () => {
+    const asha = await world.person('Asha20');
+    for (const sports of ['{golf}', '{walk,run,ride,hike,walk}', '{NULL}']) {
+      await expect(asha.run('update profiles set sports = $1::text[]', [sports])).rejects.toThrow(/check constraint/);
+    }
+    await asha.run(`update profiles set sports = '{walk,run,ride,hike}'`);
+    await asha.run(`update profiles set sports = '{}'`);
+  });
+});
+
+describe('times', () => {
+  test('are kept, but nobody can read when a walk was shared or an account made', async () => {
+    const [asha, ben] = [await world.person('Asha21'), await world.person('Ben21')];
+    await world.befriend(asha, ben);
+    await world.share(asha);
+    for (const [table, owner] of [['shared_walks', 'owner'], ['profiles', 'id']]) {
+      const { rows } = await world.db.query(`select 1 from ${table} where ${owner} = $1 and created_at is not null`, [asha.id]);
+      expect(rows).toHaveLength(1);
+      for (const viewer of [asha, ben]) {
+        await expect(viewer.run(`select created_at from ${table}`)).rejects.toThrow(/permission denied/);
+        await expect(viewer.run(`select * from ${table}`)).rejects.toThrow(/permission denied/);
+        await expect(viewer.run(`select 1 from ${table} order by created_at`)).rejects.toThrow(/permission denied/);
+      }
+    }
+  });
+
+  test('cannot be made up', async () => {
+    const asha = await world.person('Asha22');
+    await expect(asha.run(`update profiles set created_at = '2020-01-01'`)).rejects.toThrow(/permission denied/);
+    await expect(
+      asha.run(
+        `insert into shared_walks (id, owner, walked_on, distance_m, duration_s, route, created_at)
+         values (gen_random_uuid(), $1, '2026-12-20', 1, 1, '[]', '2020-01-01')`,
+        [asha.id],
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('impossible data', () => {
+  test('walks from the future or long ago are refused', async () => {
+    const asha = await world.person('Asha23');
+    for (const walkedOn of ['2999-01-01', dayFromNow(3), '1999-12-31']) {
+      await expect(world.share(asha, [], { walkedOn })).rejects.toThrow(/walk not valid/);
+    }
+    // It can already be tomorrow where the person is.
+    for (const walkedOn of [dayFromNow(1), dayFromNow(0), '2020-01-01']) await world.share(asha, [], { walkedOn });
+  });
+
+  test('impossible speeds are refused, very short walks and fast rides are not', async () => {
+    const asha = await world.person('Asha24');
+    await expect(world.share(asha, [], { distance: 300_000, duration: 1 })).rejects.toThrow(/walk not valid/);
+    await expect(world.share(asha, [], { distance: 100_000, duration: 1800 })).rejects.toThrow(/walk not valid/);
+    // Distance is rounded to 100 m and time to a minute.
+    await world.share(asha, [], { distance: 100, duration: 0 });
+    await world.share(asha, [], { distance: 40_000, duration: 3600 });
+  });
+
+  test.each([
+    ['a line that is no list', [{ a: 1 }]],
+    ['a point that is no list', [[1, 2]]],
+    ['a point with one number', [[[13.1]]]],
+    ['a point with three numbers', [[[13.1, 52.1, 30]]]],
+    ['text instead of numbers', [[['13.1', '52.1']]]],
+    ['missing numbers', [[[null, 52.1]]]],
+    ['a place outside the world', [[[13.1, 91]]]],
+  ])('routes with %s are refused', async (_, route) => {
+    const asha = await world.person('Asha25');
+    await expect(world.share(asha, route)).rejects.toThrow();
+    await world.share(asha, [[], [[-180, -90], [180, 90]]]);
+  });
+
+  test('one person can fill about 10 MB, not the whole database', async () => {
+    const asha = await world.person('Asha26');
+    const big = () => [Array.from({ length: 8000 }, () => [Math.random() * 100, Math.random() * 80].map((n) => Number(n.toFixed(5))))];
+    let shared = 0;
+    const fill = async () => {
+      for (; shared < 200; shared++) await world.share(asha, big());
+    };
+    await expect(fill()).rejects.toThrow(/too many shared walks/);
+    expect(shared).toBeGreaterThan(50);
+  });
+
+  test('only weeks around now can be on the leaderboard', async () => {
+    const asha = await world.person('Asha27');
+    await putWeek(asha, asha, 1, 0);
+    await putWeek(asha, asha, 1, 1);
+    await expect(putWeek(asha, asha, 1, 3)).rejects.toThrow(/week not valid/);
+    await expect(putWeek(asha, asha, 1, -2)).rejects.toThrow(/week not valid/);
+  });
+});
+
+test('blocking a stranger by id does not reveal the name', async () => {
+  const [asha, eve] = [await world.person('Asha28'), await world.person('Eve28')];
+  await expect(eve.run('select block_person($1)', [asha.id])).rejects.toThrow(/not a friend/);
+  expect(await names(eve)).toEqual(['Eve28']);
+});
+
+test('the newest migration keeps everything that is already online, even odd rows', async () => {
+  const id = '00000000-0000-4000-9000-000000000001';
+  const old = await createDatabase(async (db) => {
+    await db.query(`insert into auth.users values ($1, 'old@example.com')`, [id]);
+    await db.query(`insert into profiles (id, display_name) values ($1, 'Old')`, [id]);
+    await db.query(
+      `insert into shared_walks (id, owner, walked_on, distance_m, duration_s, route)
+       values ($1, $1, '2999-01-01', 300000, 1, '[{"a": 1}]')`,
+      [id],
+    );
+    await db.query(`insert into weekly_distances values ($1, '2020-01-06', 5)`, [id]);
+  });
+  const me = old.as(id);
+  expect((await me('select display_name, username, sports from profiles')).rows).toEqual([
+    { display_name: 'Old', username: null, sports: [] },
+  ]);
+  expect((await me('select id from shared_walks')).rows).toHaveLength(1);
+  expect((await me('select * from weekly_distances')).rows).toHaveLength(1);
+  // Nobody knows when these were made, so nothing is claimed.
+  expect((await old.db.query('select created_at from profiles')).rows).toEqual([{ created_at: null }]);
 });

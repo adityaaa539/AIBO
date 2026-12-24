@@ -19,10 +19,13 @@ const SUPABASE = `
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
 
-export async function createDatabase() {
+/** `beforeLast` runs just before the newest migration, to fill the database the way it is online. */
+export async function createDatabase(beforeLast?: (db: PGlite) => Promise<void>) {
   const db = new PGlite();
   await db.exec(SUPABASE);
-  for (const file of readdirSync(MIGRATIONS).sort()) {
+  const files = readdirSync(MIGRATIONS).sort();
+  for (const file of files) {
+    if (file === files.at(-1)) await beforeLast?.(db);
     await db.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
   }
   let count = 0;
@@ -50,11 +53,15 @@ export async function createDatabase() {
   const befriend = async (a: Person, b: Person) => {
     await b.run('select accept_invite($1)', [await invite(a)]);
   };
-  const share = (from: Person, route: unknown = [[[13.1, 52.1], [13.2, 52.2]]]) =>
+  const share = (
+    from: Person,
+    route: unknown = [[[13.1, 52.1], [13.2, 52.2]]],
+    { walkedOn = '2026-12-20', distance = 2500, duration = 1800 } = {},
+  ) =>
     from.run(
       `insert into shared_walks (id, owner, walked_on, distance_m, duration_s, route)
-       values (gen_random_uuid(), $1, '2026-12-20', 2500, 1800, $2)`,
-      [from.id, JSON.stringify(route)],
+       values (gen_random_uuid(), $1, $3, $4, $5, $2)`,
+      [from.id, JSON.stringify(route), walkedOn, distance, duration],
     );
 
   return { db, as, person, invite, befriend, share };
