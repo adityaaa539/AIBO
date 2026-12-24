@@ -12,6 +12,7 @@ jest.mock('expo-location', () => ({
   requestForegroundPermissionsAsync: jest.fn(),
   hasServicesEnabledAsync: jest.fn(),
   hasStartedLocationUpdatesAsync: jest.fn(),
+  startLocationUpdatesAsync: jest.fn(),
   stopLocationUpdatesAsync: jest.fn(),
 }));
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
@@ -39,6 +40,12 @@ test('says what is wrong with location', async () => {
 test('recording is possible without the notification permission', async () => {
   permission(true, 'fine');
   expect(await expoLocationRecorder.prepare()).toBeNull();
+});
+
+test('the notification names the sport', async () => {
+  await expoLocationRecorder.start('ride');
+  const options = jest.mocked(Location.startLocationUpdatesAsync).mock.lastCall?.[1];
+  expect(options?.foregroundService?.notificationTitle).toBe('Recording your ride');
 });
 
 test('stopping twice is harmless', async () => {

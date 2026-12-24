@@ -27,8 +27,8 @@ export function Leaderboard({ joined, entries, nameOf, busy, onJoin, onLeave }: 
       ))}
       <Body>
         {joined
-          ? 'Friends see your total distance since Monday. It is updated when you open this tab.'
-          : 'If you join, friends see your total distance since Monday, but none of your walks.'}
+          ? 'Friends see your total distance on foot since Monday. It is updated when you open this tab.'
+          : 'If you join, friends see your total distance on foot since Monday, but none of your activities.'}
       </Body>
       <Row>
         {joined ? (

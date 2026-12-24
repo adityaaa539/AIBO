@@ -1,3 +1,5 @@
+import type { Sport } from './sports';
+
 export interface Place {
   latitude: number;
   longitude: number;
@@ -17,9 +19,14 @@ export interface GeoPoint extends Place {
   speed?: number | null;
 }
 
-/** A stretch of a walk without a pause. `endedAt` is null while it is being recorded. */
+/** A stretch of an activity without a pause. `endedAt` is null while it is being recorded. */
 export interface Segment {
   startedAt: number;
   endedAt: number | null;
   points: GeoPoint[];
+}
+
+export interface Recording {
+  sport: Sport;
+  segments: Segment[];
 }

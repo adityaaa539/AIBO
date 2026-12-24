@@ -10,11 +10,11 @@ import { useAccount, useOnShow, useSession } from '@/ui/hooks';
 import { ACCOUNT_PROBLEMS, confirmDelete, STEP_ACCESS_NOTES } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
 
-const REMOVED_FOR_FRIENDS = 'Friends will no longer see walks you shared.';
-/** What happens to shared walks when all walks are deleted. */
+const REMOVED_FOR_FRIENDS = 'Friends will no longer see what you shared.';
+/** What happens to shared activities when all are deleted. */
 const SHARED_NOTES: Record<AccountState['kind'], string> = {
-  checking: 'If you are signed in, friends will no longer see walks you shared.',
-  'signed-out': 'If you shared walks with friends, sign in first to remove them there too.',
+  checking: 'If you are signed in, friends will no longer see what you shared.',
+  'signed-out': 'If you shared something with friends, sign in first to remove them there too.',
   unnamed: REMOVED_FOR_FRIENDS,
   ready: REMOVED_FOR_FRIENDS,
   unreachable: REMOVED_FOR_FRIENDS,
@@ -46,7 +46,7 @@ export default function SettingsScreen() {
   };
   const deleteAll = () =>
     confirmDelete(
-      'Delete all walks?',
+      'Delete all activities?',
       `All routes, times and steps will be deleted from this phone. ${SHARED_NOTES[accountState.kind]} This cannot be undone.`,
       () => deleteWithShared(unshareAll, repository.deleteAll),
     );
@@ -58,7 +58,7 @@ export default function SettingsScreen() {
   const deleteAccount = () =>
     confirmDelete(
       'Delete your account?',
-      'Your profile, friends and everything you shared will be deleted from the server. Walks on this phone stay. This cannot be undone.',
+      'Your profile, friends and everything you shared will be deleted from the server. Activities on this phone stay. This cannot be undone.',
       async () => {
         const problem = await account.deleteAccount();
         if (problem) throw new Error(problem);
@@ -70,9 +70,9 @@ export default function SettingsScreen() {
       <Card title="Steps">
         <Body>
           {access === 'granted'
-            ? 'Connected to Health Connect. Steps appear a few minutes after a walk.'
+            ? 'Connected to Health Connect. Steps appear a few minutes after an activity on foot.'
             : access === 'not-granted'
-              ? 'Connect before your first walk. Some phones only start counting once an app is connected. AIBO can only read steps, nothing else.'
+              ? 'Connect before your first activity. Some phones only start counting once an app is connected. AIBO can only read steps, nothing else.'
               : access && STEP_ACCESS_NOTES[access]}
         </Body>
         {access === 'not-granted' && (
@@ -113,20 +113,20 @@ export default function SettingsScreen() {
 
       <Card title="Privacy">
         <Body>
-          Your walks and steps stay on this phone and are not backed up. To draw the map, the app
+          Your activities and steps stay on this phone and are not backed up. To draw the map, the app
           asks OpenFreeMap for the area you are looking at. When you search for loops, your start
           point is sent, rounded to about 100 m. With an account, friends see
-          only the walks you share, without start and end, and your weekly distance if you join.
+          only what you share, without start and end, and your weekly distance on foot if you join.
         </Body>
         <Row>
           <Button
-            label="Delete all walks"
+            label="Delete all activities"
             kind="danger"
             disabled={phase !== 'idle'}
             onPress={deleteAll}
           />
         </Row>
-        {phase !== 'idle' && <Body>Finish or discard your current walk first.</Body>}
+        {phase !== 'idle' && <Body>Finish or discard your current activity first.</Body>}
       </Card>
     </ScrollView>
   );

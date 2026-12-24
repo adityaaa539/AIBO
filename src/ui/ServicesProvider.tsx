@@ -14,7 +14,7 @@ export function useServices(): Services {
   return services;
 }
 
-/** Opens storage and picks up an unfinished walk before showing any screen. */
+/** Opens storage and picks up an unfinished activity before showing any screen. */
 export function ServicesProvider({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const [services, setServices] = useState<Services | null>(null);
@@ -38,7 +38,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     <View style={[styles.center, { backgroundColor: theme.background }]}>
       {problem ? (
         <>
-          <Body>{`Your walks could not be opened. ${problem}`}</Body>
+          <Body>{`Your activities could not be opened. ${problem}`}</Body>
           <Row>
             <Button label="Try again" onPress={open} />
           </Row>

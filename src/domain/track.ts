@@ -1,5 +1,5 @@
-import { TRACK_RULES } from './config';
-import type { GeoPoint, Place, Segment } from './types';
+import { MAX_SPEED_KMH, TRACK_RULES as rules } from './config';
+import type { GeoPoint, Place, Recording } from './types';
 
 export interface Track {
   distanceMeters: number;
@@ -28,8 +28,8 @@ function inOrder(points: GeoPoint[]): GeoPoint[] {
   return sorted.filter((point, i) => i === 0 || point.time !== sorted[i - 1].time);
 }
 
-export function computeTrack(segments: Segment[], rules = TRACK_RULES): Track {
-  const maxSpeed = rules.maxSpeedKmh / 3.6;
+export function computeTrack({ sport, segments }: Recording): Track {
+  const maxSpeed = MAX_SPEED_KMH[sport] / 3.6;
   const lines: GeoPoint[][] = [];
   let distanceMeters = 0;
 

@@ -15,6 +15,7 @@ import ShareScreen from '@/app/share/[id]';
 import SharedWalkScreen from '@/app/shared/[id]';
 import WalkScreen from '@/app/walk/[id]';
 import { at } from '@/domain/__tests__/helpers';
+import type { Sport } from '@/domain/sports';
 import type { RecorderProblem } from '@/recording/types';
 import { createWalkSession } from '@/recording/walkSession';
 import type { Services } from '@/services';
@@ -205,8 +206,8 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-const saveWalk = async () => {
-  const id = await mockServices.repository.start(0);
+const saveWalk = async (sport: Sport = 'walk') => {
+  const id = await mockServices.repository.start(0, sport);
   await mockServices.repository.addPoints(id, walkPoints());
   await mockServices.repository.finish(id, 72_000);
   return id;
@@ -214,7 +215,7 @@ const saveWalk = async () => {
 
 /** 3 km north in 36 minutes. */
 const saveLongWalk = async (start = Date.now()) => {
-  const id = await mockServices.repository.start(start);
+  const id = await mockServices.repository.start(start, 'walk');
   const points = Array.from({ length: 215 }, (_, i) => ({ ...at(0, i * 14), time: start + i * 10_000 }));
   await mockServices.repository.addPoints(id, points);
   await mockServices.repository.finish(id, start + 214 * 10_000);
@@ -263,6 +264,52 @@ test('the step meter explains missing steps', async () => {
   expect(screen.queryByLabelText(/^\d+ steps/)).toBeNull();
 });
 
+describe('sports', () => {
+  test('a ride shows speed and no steps, live and afterwards', async () => {
+    Object.assign(phone, { steps: 130, sources: ['android'] });
+    await open();
+    await press('Cycling');
+    await press('Start');
+    await screen.findByRole('button', { name: 'Pause' });
+    // 100 m in 12 s.
+    await act(() => mockServices.session.receive(walkPoints().map((point) => ({ ...point, time: point.time / 6 }))));
+    expect(screen.getByLabelText(/^Speed: /)).toBeOnTheScreen();
+    expect(screen.queryByText(/steps/)).toBeNull();
+    clock = 12_000;
+    await press('Stop');
+    expect(await screen.findByRole('button', { name: 'Delete ride' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Speed: 30.0 km/h')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Steps/)).toBeNull();
+    expect((await mockServices.repository.get(1))?.steps).toBeNull();
+  });
+
+  test('starts with the sport of the last activity', async () => {
+    await saveWalk('hike');
+    await open();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Hiking' })).toBeSelected());
+    await press('Start');
+    expect(await screen.findByText(/steps this hike/)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Hiking' })).toBeNull();
+  });
+
+  test('puts the sports of the profile first', async () => {
+    Object.assign(online, { userId: 'me', profile: { ...asha, sports: ['ride', 'hike'] } });
+    await open('/');
+    await waitFor(() => expect(mockServices.account.getState().kind).toBe('ready'));
+    await press('Record your first activity');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cycling' })).toBeSelected());
+    const names = screen.getAllByText(/^(Walking|Running|Cycling|Hiking)$/).map((label) => label.props.children);
+    expect(names).toEqual(['Cycling', 'Hiking', 'Walking', 'Running']);
+  });
+
+  test('lists each activity by its sport', async () => {
+    await saveWalk('run');
+    await open('/you');
+    await press('Activities');
+    expect(await screen.findByText(/ run$/)).toBeOnTheScreen();
+  });
+});
+
 test('pause offers resume, finish and discard', async () => {
   await open();
   await press('Start');
@@ -283,7 +330,7 @@ test('says why recording cannot start', async () => {
 });
 
 test('explains a walk that was interrupted', async () => {
-  const id = await mockServices.repository.start(0);
+  const id = await mockServices.repository.start(0, 'walk');
   await mockServices.repository.addPoints(id, walkPoints());
   clock = 3 * 3_600_000;
   await open();
@@ -306,7 +353,7 @@ test('a walk can be opened from history and deleted', async () => {
   await user.press(await screen.findByText('0.10 km'));
   await press('Delete walk');
   await confirmAlert();
-  expect(await screen.findByText(/No walks yet/)).toBeOnTheScreen();
+  expect(await screen.findByText(/No activities yet/)).toBeOnTheScreen();
 });
 
 test.each([
@@ -319,7 +366,7 @@ test.each([
   const broken = jest.spyOn(mockServices.repository, method).mockRejectedValue(new Error('disk'));
   await open(path);
   expect(await screen.findByText(/could not be loaded/)).toBeOnTheScreen();
-  expect(screen.queryByText(/No walks yet|no longer exists/)).toBeNull();
+  expect(screen.queryByText(/No activities yet|no longer exists/)).toBeNull();
   broken.mockRestore();
   await press('Try again');
   expect((await screen.findAllByText(distance)).length).toBeGreaterThan(0);
@@ -332,7 +379,7 @@ test('settings connects steps and deletes everything', async () => {
   await open('/settings');
   await press('Connect Health Connect');
   expect(await screen.findByText(/Connected to Health Connect/)).toBeOnTheScreen();
-  await press('Delete all walks');
+  await press('Delete all activities');
   await confirmAlert();
   expect(await mockServices.repository.listFinished()).toEqual([]);
 });
@@ -350,7 +397,7 @@ describe('home', () => {
   test('starts with an invitation when there are no walks', async () => {
     await open('/');
     expect(await screen.findByLabelText('AIBO')).toBeOnTheScreen();
-    await press('Record your first walk');
+    await press('Record your first activity');
     expect(screen).toHavePathname('/record');
   });
 
@@ -358,14 +405,14 @@ describe('home', () => {
     const id = await saveLongWalk();
     await saveWalk(); // In 1970, so not this week.
     await open('/');
-    expect(await screen.findByLabelText('This week: 3.00 km, 35:40, 1 walk')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('This week: 3.00 km, 35:40, 1 activity')).toBeOnTheScreen();
     expect(await screen.findAllByLabelText('Route')).toHaveLength(2);
     await user.press(screen.getAllByText('3.00 km').at(-1)!);
     expect(screen).toHavePathname(`/walk/${id}`);
   });
 
   test('leads back to a walk that is being recorded', async () => {
-    await mockServices.session.start();
+    await mockServices.session.start('walk');
     await open('/');
     expect(await screen.findByText('Recording a walk')).toBeOnTheScreen();
     await press('Open recording');
@@ -373,7 +420,7 @@ describe('home', () => {
   });
 
   test('says when a walk was interrupted', async () => {
-    const id = await mockServices.repository.start(0);
+    const id = await mockServices.repository.start(0, 'walk');
     await mockServices.repository.addPoints(id, walkPoints());
     clock = 3 * 3_600_000;
     await open('/');
@@ -394,7 +441,7 @@ describe('you', () => {
     expect(weeks).toHaveLength(12);
     await user.press(weeks[10]);
     expect(screen.getByLabelText('Distance: 5.99 km')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Walks: 2')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Activities: 2')).toBeOnTheScreen();
     expect(screen.queryByText('This week')).toBeNull();
   });
 
@@ -747,7 +794,7 @@ describe('sharing', () => {
     await press('Share');
     online.reachable = false;
     await open(`/walk/${id}`);
-    expect(await screen.findByText(/may still see this walk/)).toBeOnTheScreen();
+    expect(await screen.findByText(/may still see this/)).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Share with friends' })).toBeNull();
     online.reachable = true;
     await press('Check again');
@@ -796,7 +843,7 @@ describe('sharing', () => {
     online.walks = [{ ...bensWalk, id: 'mine', ownerId: 'me' }, bensWalk];
     await open('/settings');
     await screen.findByRole('button', { name: 'Sign out' });
-    await press('Delete all walks');
+    await press('Delete all activities');
     await confirmAlert();
     expect(online.walks).toEqual([bensWalk]);
     expect(await mockServices.repository.listFinished()).toEqual([]);
@@ -808,7 +855,7 @@ describe('sharing', () => {
     const { refresh } = mockServices.account;
     const slow = jest.spyOn(mockServices.account, 'refresh').mockReturnValue(new Promise(() => {}));
     await open('/settings');
-    await press('Delete all walks');
+    await press('Delete all activities');
     expect(jest.mocked(Alert.alert).mock.lastCall?.[1]).toMatch(/friends/);
     slow.mockImplementation(refresh);
     online.reachable = false;
@@ -816,7 +863,7 @@ describe('sharing', () => {
     expect(jest.mocked(Alert.alert).mock.lastCall?.[0]).toMatch(/still see/);
     expect(await mockServices.repository.listFinished()).toHaveLength(1);
     online.reachable = true;
-    await press('Delete all walks');
+    await press('Delete all activities');
     await confirmAlert();
     expect(online.walks).toEqual([]);
     expect(await mockServices.repository.listFinished()).toEqual([]);
@@ -827,7 +874,7 @@ describe('sharing', () => {
     await saveLongWalk();
     await open('/settings');
     await waitFor(() => expect(mockServices.account.getState().kind).toBe('signed-out'));
-    await press('Delete all walks');
+    await press('Delete all activities');
     expect(jest.mocked(Alert.alert).mock.lastCall?.[1]).toMatch(/sign in first/);
     await confirmAlert();
     expect(await mockServices.repository.listFinished()).toEqual([]);

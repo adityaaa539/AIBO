@@ -1,4 +1,5 @@
 import { MIN_DISTANCE_FOR_PACE_METERS } from './config';
+import { isOnFoot, type Sport } from './sports';
 import type { Segment } from './types';
 
 /** Time spent recording, without pauses. */
@@ -31,3 +32,9 @@ export function formatPace(secondsPerKm: number | null): string {
   const total = Math.round(secondsPerKm);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')} /km`;
 }
+
+/** Pace on foot, speed on a bicycle. */
+export const describePace = (sport: Sport, secondsPerKm: number | null) =>
+  isOnFoot(sport)
+    ? { label: 'Pace', value: formatPace(secondsPerKm) }
+    : { label: 'Speed', value: secondsPerKm === null ? '–' : `${(3600 / secondsPerKm).toFixed(1)} km/h` };

@@ -1,9 +1,10 @@
+import { isOnFoot } from '@/domain/sports';
 import type { WalkSession } from '@/recording/walkSession';
 
 import type { LiveSteps } from './liveSteps';
 
 export type StepMeterState =
-  /** No walk, or the sensor has not been asked yet. */
+  /** No activity on foot, or the sensor has not been asked yet. */
   | { kind: 'off' }
   /** Steps since the walk began, pauses included, like the final number. */
   | { kind: 'counting'; count: number }
@@ -59,8 +60,8 @@ export function createStepMeter({ session, sensor }: Dependencies): StepMeter {
     walkId = id;
     stopWatching();
     stopWatching = () => {};
-    if (id === null) setState({ kind: 'off' });
-    else if (isNewWalk) void count(id);
+    if (!walk || !isOnFoot(walk.sport)) setState({ kind: 'off' });
+    else if (isNewWalk) void count(walk.id);
     else setState({ kind: 'lost' });
   });
 

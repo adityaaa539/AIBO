@@ -1,9 +1,12 @@
+import type { Sport } from './sports';
+
+/** Anything faster is a GPS jump or a vehicle. */
+export const MAX_SPEED_KMH: Record<Sport, number> = { walk: 25, run: 35, ride: 100, hike: 25 };
+
 /** Tunable rules for turning raw GPS points into a distance. */
 export const TRACK_RULES = {
   /** Points less certain than this are ignored. */
   maxAccuracyMeters: 25,
-  /** Anything faster is a GPS jump or a vehicle, not a jog. */
-  maxSpeedKmh: 25,
   /** Movement below this (or below the point's own accuracy) is treated as standing still. */
   minMoveMeters: 8,
   /**
@@ -21,7 +24,7 @@ export const TRACK_RULES = {
 };
 
 /**
- * Raise this whenever TRACK_RULES or computeTrack changes, so that saved
+ * Raise this whenever the rules above or computeTrack change, so that saved
  * distances of old walks are calculated again from their raw points.
  */
 export const TRACK_RULES_VERSION = 1;

@@ -65,7 +65,7 @@ export default function ProfileScreen() {
             />
           ))}
         </View>
-        <Body>AIBO records walks and jogs for now. The others are planned.</Body>
+        <Body>They come first when you start a recording.</Body>
       </Card>
       <Body>Friends see your name, username and sports. Nobody else can look them up.</Body>
       <Row>

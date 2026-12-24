@@ -2,22 +2,23 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
-import { activeDurationMs, formatDistance, formatDuration, formatPace, paceSecondsPerKm } from '@/domain/metrics';
+import { activeDurationMs, describePace, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
+import { isOnFoot, SPORT_NAMES, SPORTS, type Sport } from '@/domain/sports';
 import { computeTrack } from '@/domain/track';
-import type { Segment } from '@/domain/types';
+import type { Recording } from '@/domain/types';
 import { MapView } from '@/map/MapView';
 import type { RecorderProblem } from '@/recording/types';
-import { Body, Button, Card, Row, Stat } from '@/ui/components';
+import { Body, Button, Card, Chip, Row, Stat } from '@/ui/components';
 import { useChosenLoop, useNow, useOnShow, useSession } from '@/ui/hooks';
 import { confirmDelete, showLocationProblem } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
 import { StepMeter } from '@/ui/StepMeter';
 import { radius, space, useTheme } from '@/ui/theme';
 
-const NO_SEGMENTS: Segment[] = [];
+const NOTHING: Recording = { sport: 'walk', segments: [] };
 
 export default function RecordScreen() {
-  const { session, recorder, chosenLoop } = useServices();
+  const { session, recorder, chosenLoop, repository, account } = useServices();
   const theme = useTheme();
   const loop = useChosenLoop();
   const { phase, walk } = useSession();
@@ -28,14 +29,27 @@ export default function RecordScreen() {
   const checkLocation = async () => setLocationAllowed(await recorder.isAllowed());
   useOnShow(checkLocation);
 
+  const [sports, setSports] = useState<readonly Sport[]>(SPORTS);
+  const [chosen, setChosen] = useState<Sport | null>(null);
+  useOnShow(async () => {
+    const state = account.getState();
+    const preferred = state.kind === 'ready' ? state.sports : [];
+    setSports([...preferred, ...SPORTS.filter((sport) => !preferred.includes(sport))]);
+    const [latest] = await repository.listFinished();
+    setChosen((current) => current ?? latest?.sport ?? preferred[0] ?? null);
+  });
+  const sport = walk?.sport ?? chosen ?? 'walk';
+
   const loopLines = useMemo(() => (loop ? [loop.line] : undefined), [loop]);
-  const segments = walk?.segments ?? NO_SEGMENTS;
-  const { distanceMeters, lines } = useMemo(() => computeTrack(segments), [segments]);
+  const recorded = walk ?? NOTHING;
+  const { segments } = recorded;
+  const { distanceMeters, lines } = useMemo(() => computeTrack(recorded), [recorded]);
   const lastSegment = segments.at(-1);
   // While interrupted, time stops at the last point that was recorded.
   const until =
     phase === 'interrupted' ? (lastSegment?.points.at(-1)?.time ?? lastSegment?.startedAt ?? 0) : now;
   const duration = activeDurationMs(segments, until);
+  const average = describePace(sport, paceSecondsPerKm(distanceMeters, duration));
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -61,7 +75,7 @@ export default function RecordScreen() {
       if (id !== null) router.push({ pathname: '/walk/[id]', params: { id: String(id) } });
     });
   const discard = () =>
-    confirmDelete('Discard this walk?', 'Its route will be deleted from this phone.', session.discard);
+    confirmDelete(`Discard this ${sport}?`, 'Its route will be deleted from this phone.', session.discard);
 
   return (
     <View style={styles.screen}>
@@ -70,7 +84,7 @@ export default function RecordScreen() {
           <MapView lines={lines} loops={loopLines} view="follow-user" bottomInset={radius.sheet} />
         ) : (
           <View style={styles.intro}>
-            <Card title="Record a walk">
+            <Card title="Record an activity">
               <Body>
                 AIBO uses your location to draw your route, also while the screen is off. Your route
                 stays on this phone.
@@ -82,7 +96,7 @@ export default function RecordScreen() {
 
       <View style={[styles.panel, { backgroundColor: theme.card }]}>
         {phase === 'interrupted' && (
-          <Card title="Your walk was interrupted">
+          <Card title={`Your ${sport} was interrupted`}>
             <Body>
               The app was closed while recording. Everything up to then is saved. The missing part is
               left out.
@@ -104,16 +118,28 @@ export default function RecordScreen() {
             </Row>
             <Row>
               <Stat label={phase === 'paused' ? 'Time (paused)' : 'Time'} value={formatDuration(duration)} />
-              <Stat label="Pace" value={formatPace(paceSecondsPerKm(distanceMeters, duration))} />
+              <Stat label={average.label} value={average.value} />
             </Row>
           </>
         )}
-        {phase !== 'loading' && <StepMeter walking={walk !== null} />}
+        {(!walk || isOnFoot(sport)) && <StepMeter during={walk && sport} />}
 
         {phase === 'idle' && (
-          <Row>
-            <Button large label="Start" disabled={busy} onPress={() => void begin(session.start)} />
-          </Row>
+          <>
+            <View style={styles.sports}>
+              {sports.map((option) => (
+                <Chip
+                  key={option}
+                  label={SPORT_NAMES[option]}
+                  selected={option === sport}
+                  onPress={() => setChosen(option)}
+                />
+              ))}
+            </View>
+            <Row>
+              <Button large label="Start" disabled={busy} onPress={() => void begin(() => session.start(sport))} />
+            </Row>
+          </>
         )}
         {phase === 'recording' && (
           <Row>
@@ -150,4 +176,5 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.sheet,
   },
   loop: { gap: space.small },
+  sports: { flexDirection: 'row', flexWrap: 'wrap', gap: space.small },
 });

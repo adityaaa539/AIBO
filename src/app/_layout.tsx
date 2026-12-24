@@ -20,9 +20,9 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="profile" options={{ title: 'Edit profile' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-        <Stack.Screen name="walk/[id]" options={{ title: 'Walk' }} />
+        <Stack.Screen name="walk/[id]" options={{ title: 'Activity' }} />
         <Stack.Screen name="share/[id]" options={{ title: 'Preview' }} />
-        <Stack.Screen name="shared/[id]" options={{ title: 'Shared walk' }} />
+        <Stack.Screen name="shared/[id]" options={{ title: 'Shared activity' }} />
       </Stack>
     </ServicesProvider>
   );

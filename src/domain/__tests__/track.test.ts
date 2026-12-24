@@ -1,4 +1,5 @@
-import { computeTrack } from '../track';
+import type { Sport } from '../sports';
+import { computeTrack as compute } from '../track';
 import type { GeoPoint, Segment } from '../types';
 import { at, driftingError } from './helpers';
 
@@ -7,7 +8,8 @@ const segment = (points: GeoPoint[]): Segment => ({
   endedAt: points.at(-1)?.time ?? 0,
   points,
 });
-const distanceOf = (points: GeoPoint[]) => computeTrack([segment(points)]).distanceMeters;
+const computeTrack = (segments: Segment[], sport: Sport = 'walk') => compute({ sport, segments });
+const distanceOf = (points: GeoPoint[], sport?: Sport) => computeTrack([segment(points)], sport).distanceMeters;
 
 /** Walks north at 1.4 m/s with a reading every 3 seconds. */
 const walk = (fromSecond: number, count: number, startNorth = 0) =>
@@ -107,5 +109,32 @@ describe('computeTrack', () => {
     const points = walk(0, 41);
     const shuffled = [...points.slice(20), ...points.slice(0, 25)];
     expect(distanceOf(shuffled)).toBe(distanceOf(points));
+  });
+});
+
+/** Straight on, with a reading every 3 seconds. */
+const atKmh = (kmh: number, count = 101) =>
+  Array.from({ length: count }, (_, i) => at(i * 3, (i * 3 * kmh) / 3.6));
+
+describe('each sport has its own speed limit', () => {
+  test.each([
+    ['walk', 24, 26],
+    ['run', 34, 36],
+    ['ride', 98, 102],
+    ['hike', 24, 26],
+  ] as const)('%s: %d km/h counts and %d km/h does not', (sport, possible, impossible) => {
+    const meters = (300 * possible) / 3.6;
+    expect(distanceOf(atKmh(possible), sport) / meters).toBeCloseTo(1, 1);
+    expect(distanceOf(atKmh(impossible), sport)).toBe(0);
+  });
+
+  test('a noisy ride at 30 km/h is within 3%', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const north = driftingError(seed, 4);
+      const east = driftingError(seed + 100, 4);
+      const ride = atKmh(30, 1201).map(({ time }, i) => at(time / 1000, i * 25 + north(), east(), 8));
+      expect(distanceOf(ride, 'ride') / 30_000).toBeGreaterThan(0.97);
+      expect(distanceOf(ride, 'ride') / 30_000).toBeLessThan(1.03);
+    }
   });
 });

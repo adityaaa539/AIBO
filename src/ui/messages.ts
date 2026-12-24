@@ -10,7 +10,7 @@ import type { SuggestProblem } from '@/suggest/types';
 type LocationTrouble = RecorderProblem | Extract<CurrentPlace, { problem: string }>['problem'];
 
 const LOCATION_PROBLEMS: Record<LocationTrouble, [title: string, message: string]> = {
-  denied: ['Location is not allowed', 'Allow location "While using the app" to record walks and find loops.'],
+  denied: ['Location is not allowed', 'Allow location "While using the app" to record activities and find loops.'],
   approximate: [
     'Precise location is off',
     'With approximate location the route and distance would be wrong. Turn on "Use precise location".',
@@ -74,15 +74,15 @@ export function describeSteps(result: StepResult): { value: string; note: string
     case 'waiting':
       return {
         value: result.count === null ? '–' : `${result.count}…`,
-        note: 'Waiting for step data. Phones send steps a few minutes late. Open this walk again later.',
+        note: 'Waiting for step data. Phones send steps a few minutes late. Open this activity again later.',
       };
     case 'no-data':
       return {
         value: '–',
-        note: 'No step data. No app on this phone recorded steps in Health Connect during this walk.',
+        note: 'No step data. No app on this phone recorded steps in Health Connect during this activity.',
       };
     case 'failed':
-      return { value: '–', note: 'Steps could not be read. Open this walk again to retry.' };
+      return { value: '–', note: 'Steps could not be read. Open this activity again to retry.' };
     case 'no-access':
       return { value: '–', note: STEP_ACCESS_NOTES[result.access] };
   }
@@ -110,7 +110,7 @@ export function describeTodaySteps(result: StepResult | null): MeterReading {
 }
 
 export function describeLiveSteps(state: StepMeterState): MeterReading {
-  const later = 'Steps appear after the walk.';
+  const later = 'Steps appear afterwards.';
   switch (state.kind) {
     case 'off':
       return { count: null };

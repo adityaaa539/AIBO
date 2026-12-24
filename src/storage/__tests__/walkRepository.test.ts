@@ -17,7 +17,7 @@ const count = async (db: ReturnType<typeof openTestDatabase>, table: string) =>
 
 test('keeps a walk with its pause and raw points', async () => {
   const { repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.addPoints(id, [at(1, 0), at(4, 4)]);
   await repo.pause(id, 10_000);
   await repo.resume(id, 60_000);
@@ -26,6 +26,7 @@ test('keeps a walk with its pause and raw points', async () => {
 
   expect(await repo.get(id)).toEqual({
     id,
+    sport: 'walk',
     status: 'finished',
     startedAt: 0,
     endedAt: 70_000,
@@ -40,7 +41,7 @@ test('keeps a walk with its pause and raw points', async () => {
 
 test('keeps altitude and speed for later, and unknown ones as unknown', async () => {
   const { db, repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.addPoints(id, [{ ...at(1, 0), altitude: 216.5, altitudeAccuracy: 3, speed: 1.4 }, at(4, 4)]);
   expect(
     await db.getAllAsync('SELECT altitude, altitude_accuracy, speed FROM points ORDER BY time', []),
@@ -65,9 +66,33 @@ test('a phone with walks from version 0.5 keeps them', async () => {
   });
 });
 
+test('activities from version 0.7 are walks and keep their distance', async () => {
+  const db = openTestDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 3));
+  await db.execAsync(`
+    INSERT INTO walks (id, status, started_at, ended_at, distance_m, distance_rules_version)
+      VALUES (1, 'finished', 0, 9000, 1234.5, 1);
+    INSERT INTO segments (id, walk_id, started_at, ended_at) VALUES (1, 1, 0, 9000);
+  `);
+  const repo = await openWalkRepository(db);
+  expect(await repo.listFinished()).toEqual([
+    { id: 1, sport: 'walk', startedAt: 0, durationMs: 9000, distanceMeters: 1234.5 },
+  ]);
+});
+
+test('keeps the sport and measures by its rules', async () => {
+  const { repo } = await setup();
+  const id = await repo.start(0, 'ride');
+  // 60 km/h
+  await repo.addPoints(id, Array.from({ length: 21 }, (_, i) => at(i * 3, i * 50)));
+  await repo.finish(id, 60_000);
+  expect((await repo.get(id))?.sport).toBe('ride');
+  expect(await repo.listFinished()).toMatchObject([{ sport: 'ride', distanceMeters: expect.closeTo(1000, 0) }]);
+});
+
 test('finishing a paused walk ends it when it was paused', async () => {
   const { repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.pause(id, 10_000);
   await repo.finish(id, 99_000);
   expect((await repo.get(id))?.endedAt).toBe(10_000);
@@ -75,14 +100,14 @@ test('finishing a paused walk ends it when it was paused', async () => {
 
 test('stores inaccurate points too, so filtering can improve later', async () => {
   const { repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.addPoints(id, [at(1, 0, 0, 500)]);
   expect((await repo.get(id))?.segments[0].points).toHaveLength(1);
 });
 
 test('files late points under the right segment', async () => {
   const { repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.pause(id, 10_000);
   await repo.resume(id, 60_000);
   await repo.addPoints(id, [at(5, 0), at(65, 9)]);
@@ -92,7 +117,7 @@ test('files late points under the right segment', async () => {
 
 test('ignores points from before the walk and from a pause', async () => {
   const { repo } = await setup();
-  const id = await repo.start(1000);
+  const id = await repo.start(1000, 'walk');
   await repo.pause(id, 10_000);
   await repo.addPoints(id, [at(0, 0), at(20, 0)]);
   expect((await repo.get(id))?.segments[0].points).toEqual([]);
@@ -100,7 +125,7 @@ test('ignores points from before the walk and from a pause', async () => {
 
 test('ignores a point that arrives twice', async () => {
   const { repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.addPoints(id, [at(1, 0)]);
   await repo.addPoints(id, [at(1, 0), at(4, 4)]);
   expect((await repo.get(id))?.segments[0].points).toHaveLength(2);
@@ -108,7 +133,7 @@ test('ignores a point that arrives twice', async () => {
 
 test('takes a large batch of points at once', async () => {
   const { repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.addPoints(id, Array.from({ length: 5000 }, (_, i) => at(i + 1, i)));
   expect((await repo.get(id))?.segments[0].points).toHaveLength(5000);
 });
@@ -117,7 +142,7 @@ test('finds an unfinished walk after the app was closed', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'aibo-'));
   const path = join(folder, 'walks.db');
   const before = openTestDatabase(path);
-  const id = await (await openWalkRepository(before)).start(0);
+  const id = await (await openWalkRepository(before)).start(0, 'walk');
   before.close();
 
   const after = openTestDatabase(path);
@@ -129,31 +154,31 @@ test('finds an unfinished walk after the app was closed', async () => {
 
 test('allows only one unfinished walk', async () => {
   const { db, repo } = await setup();
-  await repo.start(0);
-  await expect(repo.start(5)).rejects.toThrow();
+  await repo.start(0, 'walk');
+  await expect(repo.start(5, 'walk')).rejects.toThrow();
   expect(await count(db, 'walks')).toBe(1);
   expect(await count(db, 'segments')).toBe(1);
 });
 
 test('lists finished walks, newest first, with distance and active time', async () => {
   const { repo } = await setup();
-  const older = await repo.start(0);
+  const older = await repo.start(0, 'walk');
   await repo.addPoints(older, Array.from({ length: 21 }, (_, i) => at(i * 3, i * 4.2)));
   await repo.finish(older, 60_000);
-  const newer = await repo.start(100_000);
+  const newer = await repo.start(100_000, 'walk');
   await repo.finish(newer, 130_000);
-  await repo.start(200_000);
+  await repo.start(200_000, 'walk');
 
   const list = await repo.listFinished();
   expect(list).toEqual([
-    { id: newer, startedAt: 100_000, durationMs: 30_000, distanceMeters: 0 },
-    { id: older, startedAt: 0, durationMs: 60_000, distanceMeters: expect.closeTo(84, 0) },
+    { id: newer, sport: 'walk', startedAt: 100_000, durationMs: 30_000, distanceMeters: 0 },
+    { id: older, sport: 'walk', startedAt: 0, durationMs: 60_000, distanceMeters: expect.closeTo(84, 0) },
   ]);
 });
 
 test('calculates saved distances again when the rules have changed', async () => {
   const { db, repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.addPoints(id, Array.from({ length: 21 }, (_, i) => at(i * 3, i * 4.2)));
   await repo.finish(id, 60_000);
   await repo.listFinished();
@@ -163,7 +188,7 @@ test('calculates saved distances again when the rules have changed', async () =>
 
 test('updates the distance when a point arrives after the walk was listed', async () => {
   const { repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.addPoints(id, [at(3, 0)]);
   await repo.finish(id, 60_000);
   await repo.listFinished();
@@ -173,7 +198,7 @@ test('updates the distance when a point arrives after the walk was listed', asyn
 
 test('saves steps', async () => {
   const { repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.finish(id, 1000);
   const steps = { count: 1234, sources: ['android'], readAt: 5000 };
   await repo.saveSteps(id, steps);
@@ -182,10 +207,10 @@ test('saves steps', async () => {
 
 test('deleting a walk removes its points and leaves other walks', async () => {
   const { db, repo } = await setup();
-  const gone = await repo.start(0);
+  const gone = await repo.start(0, 'walk');
   await repo.addPoints(gone, [at(1, 0)]);
   await repo.finish(gone, 5000);
-  const kept = await repo.start(10_000);
+  const kept = await repo.start(10_000, 'walk');
   await repo.addPoints(kept, [at(11, 0)]);
   await repo.delete(gone);
   expect(await repo.get(gone)).toBeNull();
@@ -195,7 +220,7 @@ test('deleting a walk removes its points and leaves other walks', async () => {
 
 test('deleting everything leaves no location data', async () => {
   const { db, repo } = await setup();
-  const id = await repo.start(0);
+  const id = await repo.start(0, 'walk');
   await repo.addPoints(id, [at(1, 0)]);
   await repo.finish(id, 5000);
   await repo.deleteAll();
@@ -208,13 +233,13 @@ describe('sharing', () => {
 
   test('gives a walk one random id and keeps it, so sharing again cannot make a second copy', async () => {
     const { repo } = await setup();
-    const id = await repo.start(0);
+    const id = await repo.start(0, 'walk');
     const shareId = await repo.getShareId(id);
     expect(shareId).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
     expect((await repo.get(id))?.shareId).toBe(shareId);
     expect(await repo.getShareId(id)).toBe(shareId);
     await repo.finish(id, 1);
-    expect(await repo.getShareId(await repo.start(5))).not.toBe(shareId);
+    expect(await repo.getShareId(await repo.start(5, 'walk'))).not.toBe(shareId);
   });
 
   test('remembers hidden places, and forgets them with all walks', async () => {

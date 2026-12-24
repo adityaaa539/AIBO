@@ -3,7 +3,7 @@ import { TRACK_RULES } from './config';
 import { hideEnds, newHiddenPlaces, type HiddenPlace } from './hideEnds';
 import { activeDurationMs } from './metrics';
 import { computeTrack } from './track';
-import type { Place, Segment } from './types';
+import type { Place, Recording } from './types';
 
 /** Everything others get to know about a walk. */
 export interface SharedRoute {
@@ -34,11 +34,11 @@ const rounded = ({ latitude, longitude }: Place): Place => ({
  * next walk from the same place is cut at the same circle.
  */
 export function prepareShare(
-  walk: { startedAt: number; endedAt: number; segments: Segment[] },
+  walk: Recording & { startedAt: number; endedAt: number },
   known: HiddenPlace[],
   random?: () => number,
 ): { route: SharedRoute; newPlaces: HiddenPlace[] } {
-  const { distanceMeters, lines } = computeTrack(walk.segments);
+  const { distanceMeters, lines } = computeTrack(walk);
   // The drawn route can begin later than the walk, so the ends come from the readings.
   const readings = walk.segments.map(({ points }) =>
     points.filter(({ accuracy }) => accuracy !== null && accuracy <= TRACK_RULES.maxAccuracyMeters),

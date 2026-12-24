@@ -12,7 +12,7 @@ const readings = (meters: number, accuracy = 5): GeoPoint[] =>
   });
 const walkOf = (points: GeoPoint[]) => {
   const endedAt = points[points.length - 1].time;
-  return { startedAt: START, endedAt, segments: [{ startedAt: START, endedAt, points }] };
+  return { sport: 'walk' as const, startedAt: START, endedAt, segments: [{ startedAt: START, endedAt, points }] };
 };
 
 test('shares the day, rounded numbers and the middle of the route', () => {

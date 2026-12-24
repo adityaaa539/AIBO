@@ -2,7 +2,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { activeDurationMs, formatDistance, formatDuration, formatPace, paceSecondsPerKm } from '@/domain/metrics';
+import { activeDurationMs, describePace, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
+import { isOnFoot } from '@/domain/sports';
 import { computeTrack } from '@/domain/track';
 import { MapView } from '@/map/MapView';
 import type { StepResult } from '@/steps/types';
@@ -30,7 +31,7 @@ export default function WalkScreen() {
     const loaded = await repository.get(id);
     setWalk(loaded);
     setMissing(loaded === null);
-    if (loaded && loaded.endedAt !== null) {
+    if (loaded && loaded.endedAt !== null && isOnFoot(loaded.sport)) {
       const finished = { ...loaded, endedAt: loaded.endedAt };
       setSteps(await loadWalkSteps(finished, { source, save: repository.saveSteps }));
     }
@@ -45,22 +46,23 @@ export default function WalkScreen() {
     if (problem) setShared('unknown');
   });
 
-  const track = useMemo(() => computeTrack(walk?.segments ?? []), [walk]);
-  if (!walk) {
+  const track = useMemo(() => walk && computeTrack(walk), [walk]);
+  if (!walk || !track) {
     return missing ? (
       <View style={styles.details}>
-        <Body>This walk no longer exists.</Body>
+        <Body>This activity no longer exists.</Body>
       </View>
     ) : failed ? (
       <View style={styles.details}>
-        <LoadProblem what="This walk" onRetry={retry} />
+        <LoadProblem what="This activity" onRetry={retry} />
       </View>
     ) : null;
   }
 
   const duration = activeDurationMs(walk.segments, walk.endedAt ?? walk.startedAt);
   const stepText = steps && describeSteps(steps);
-  const { shareId } = walk;
+  const { shareId, sport } = walk;
+  const average = describePace(sport, paceSecondsPerKm(track.distanceMeters, duration));
   const deleteHere = async () => {
     await repository.delete(id);
     if (router.canGoBack()) router.back();
@@ -68,17 +70,17 @@ export default function WalkScreen() {
   };
   const remove = () => {
     if (!shareId) {
-      return confirmDelete('Delete this walk?', 'Its route will be deleted from this phone.', deleteHere);
+      return confirmDelete(`Delete this ${sport}?`, 'Its route will be deleted from this phone.', deleteHere);
     }
     if (account.getState().kind === 'signed-out') {
       return confirmDelete(
-        'Delete this walk?',
-        'Its route will be deleted from this phone. You shared this walk before. If friends should not see it any more, sign in first.',
+        `Delete this ${sport}?`,
+        'Its route will be deleted from this phone. You shared it before. If friends should not see it any more, sign in first.',
         deleteHere,
       );
     }
     return confirmDelete(
-      'Delete this walk?',
+      `Delete this ${sport}?`,
       'Its route will be deleted from this phone, and friends will no longer see it.',
       () => deleteWithShared(() => sharing.unshareWalk(shareId), deleteHere),
     );
@@ -91,13 +93,13 @@ export default function WalkScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: nameByTime(walk.startedAt) }} />
+      <Stack.Screen options={{ title: nameByTime(walk.startedAt, sport) }} />
       <View style={styles.map}>
         {track.lines.length > 0 ? (
           <MapView lines={track.lines} view="whole-route" bottomInset={radius.sheet} />
         ) : (
           <View style={styles.noRoute}>
-            <Body>No route to show. The phone did not get an accurate location during this walk.</Body>
+            <Body>No route to show. The phone did not get an accurate location.</Body>
           </View>
         )}
       </View>
@@ -108,14 +110,14 @@ export default function WalkScreen() {
         </Row>
         <Row>
           <Stat label="Time" value={formatDuration(duration)} />
-          <Stat label="Pace" value={formatPace(paceSecondsPerKm(track.distanceMeters, duration))} />
-          <Stat label="Steps" value={stepText?.value ?? '–'} />
+          <Stat label={average.label} value={average.value} />
+          {isOnFoot(sport) && <Stat label="Steps" value={stepText?.value ?? '–'} />}
         </Row>
         {stepText && <Body>{stepText.note}</Body>}
-        {shared === 'yes' && <Body>Friends see this walk, without its start and end.</Body>}
+        {shared === 'yes' && <Body>Friends see this, without its start and end.</Body>}
         {shared === 'unknown' && (
           <Body>
-            Friends may still see this walk. AIBO could not check. You need to be signed in and online.
+            Friends may still see this. AIBO could not check. You need to be signed in and online.
           </Body>
         )}
         <Row>
@@ -131,7 +133,7 @@ export default function WalkScreen() {
           )}
         </Row>
         <Row>
-          <Button label="Delete walk" kind="danger" onPress={remove} />
+          <Button label={`Delete ${sport}`} kind="danger" onPress={remove} />
         </Row>
       </ScrollView>
     </View>

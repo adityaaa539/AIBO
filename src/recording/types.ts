@@ -1,3 +1,4 @@
+import type { Sport } from '@/domain/sports';
 import type { LocationProblem } from '@/location/access';
 
 /** Why recording cannot start. */
@@ -12,7 +13,7 @@ export interface LocationRecorder {
   isAllowed(): Promise<boolean>;
   /** Asks for permission if needed. Returns null when recording can start. */
   prepare(): Promise<RecorderProblem | null>;
-  start(): Promise<void>;
+  start(sport: Sport): Promise<void>;
   /** Does nothing when not recording. */
   stop(): Promise<void>;
 }

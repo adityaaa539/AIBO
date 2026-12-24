@@ -55,6 +55,11 @@ export const MIGRATIONS: Migration[] = [
   ALTER TABLE points ADD COLUMN altitude_accuracy REAL;
   ALTER TABLE points ADD COLUMN speed REAL;
   `,
+  // Only walks and jogs were possible before.
+  `
+  ALTER TABLE walks ADD COLUMN sport TEXT NOT NULL DEFAULT 'walk'
+    CHECK (sport IN ('walk', 'run', 'ride', 'hike'));
+  `,
 ];
 
 export async function inTransaction<T>(db: SqlDatabase, work: () => Promise<T>): Promise<T> {

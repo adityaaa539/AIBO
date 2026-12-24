@@ -1,4 +1,5 @@
 import { TRACK_RULES_VERSION } from '@/domain/config';
+import type { Sport } from '@/domain/sports';
 import { computeTrack } from '@/domain/track';
 import type { GeoPoint, Segment } from '@/domain/types';
 import type { StepReading } from '@/steps/types';
@@ -8,6 +9,7 @@ import type { SqlDatabase, SqlValue, Walk, WalkRepository, WalkStatus } from './
 
 interface WalkRow {
   id: number;
+  sport: Sport;
   status: WalkStatus;
   started_at: number;
   ended_at: number | null;
@@ -65,6 +67,7 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
 
   const toWalk = async (row: WalkRow): Promise<Walk> => ({
     id: row.id,
+    sport: row.sport,
     status: row.status,
     startedAt: row.started_at,
     endedAt: row.ended_at,
@@ -92,11 +95,11 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
     );
 
   return {
-    start: (at) =>
+    start: (at, sport) =>
       write(async () => {
         const { lastInsertRowId } = await db.runAsync(
-          "INSERT INTO walks (status, started_at) VALUES ('recording', ?)",
-          [at],
+          "INSERT INTO walks (status, started_at, sport) VALUES ('recording', ?, ?)",
+          [at, sport],
         );
         await openSegment(lastInsertRowId, at);
         return lastInsertRowId;
@@ -186,7 +189,7 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
       for (const row of rows) {
         let distance = row.distance_m;
         if (distance === null || row.distance_rules_version !== TRACK_RULES_VERSION) {
-          distance = computeTrack(await readSegments(row.id)).distanceMeters;
+          distance = computeTrack({ sport: row.sport, segments: await readSegments(row.id) }).distanceMeters;
           const values = [distance, TRACK_RULES_VERSION, row.id];
           await write(() =>
             db.runAsync(
@@ -197,6 +200,7 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
         }
         summaries.push({
           id: row.id,
+          sport: row.sport,
           startedAt: row.started_at,
           durationMs: row.duration_ms,
           distanceMeters: distance,

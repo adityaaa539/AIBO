@@ -1,3 +1,4 @@
+import type { Sport } from '@/domain/sports';
 import type { SessionPhase, SessionState } from '@/recording/walkSession';
 import type { Walk } from '@/storage/types';
 
@@ -25,8 +26,8 @@ const setup = (access: LiveStepsAccess = 'granted') => {
     },
     sensor,
   });
-  const go = async (phase: SessionPhase, id?: number) => {
-    state = { phase, walk: id === undefined ? null : ({ id } as Walk) };
+  const go = async (phase: SessionPhase, id?: number, sport: Sport = 'walk') => {
+    state = { phase, walk: id === undefined ? null : ({ id, sport } as Walk) };
     sessionListeners.forEach((listener) => listener());
     await new Promise(process.nextTick);
   };
@@ -43,6 +44,14 @@ test('counts from the start of the walk, whatever the sensor said before', async
   expect(meter.getState()).toEqual({ kind: 'counting', count: 0 });
   report(5013);
   expect(meter.getState()).toEqual({ kind: 'counting', count: 12 });
+});
+
+test('does not count on a bicycle', async () => {
+  const { meter, sensor, go } = setup();
+  await go('idle');
+  await go('recording', 1, 'ride');
+  expect(meter.getState()).toEqual({ kind: 'off' });
+  expect(sensor.requestAccess).not.toHaveBeenCalled();
 });
 
 test('keeps counting through a pause, like the final number does', async () => {

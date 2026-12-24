@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { formatDistance, formatDuration, formatPace, paceSecondsPerKm } from '@/domain/metrics';
+import { describePace, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import type { WalkSummary } from '@/storage/types';
 
 import { formatWhen, nameByTime } from './dates';
@@ -10,10 +10,10 @@ import { radius, space, type, useTheme } from './theme';
 
 export const TRACE_SIZE = 84;
 
-/** A saved walk in a list. `trace` is the path of its route, drawn without a map. */
+/** A saved activity in a list. `trace` is the path of its route, drawn without a map. */
 export function ActivityItem({ walk, trace }: { walk: WalkSummary; trace?: string }) {
   const theme = useTheme();
-  const pace = formatPace(paceSecondsPerKm(walk.distanceMeters, walk.durationMs));
+  const pace = describePace(walk.sport, paceSecondsPerKm(walk.distanceMeters, walk.durationMs)).value;
   return (
     <Link href={{ pathname: '/walk/[id]', params: { id: String(walk.id) } }} asChild>
       <Pressable
@@ -21,7 +21,7 @@ export function ActivityItem({ walk, trace }: { walk: WalkSummary; trace?: strin
         style={StyleSheet.flatten([styles.item, { backgroundColor: theme.card }])}
       >
         <View style={styles.words}>
-          <Text style={[type.strong, { color: theme.text }]}>{nameByTime(walk.startedAt)}</Text>
+          <Text style={[type.strong, { color: theme.text }]}>{nameByTime(walk.startedAt, walk.sport)}</Text>
           <Text style={[type.small, { color: theme.muted }]}>{formatWhen(walk.startedAt)}</Text>
           <View style={styles.numbers}>
             <Text style={[type.number, { color: theme.text }]}>{formatDistance(walk.distanceMeters)}</Text>

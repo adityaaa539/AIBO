@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { PermissionsAndroid, Platform } from 'react-native';
 
+import type { Sport } from '@/domain/sports';
 import type { GeoPoint } from '@/domain/types';
 import { requestLocation } from '@/location/access';
 
@@ -9,7 +10,7 @@ import type { LocationRecorder } from './types';
 
 const TASK = 'record-walk';
 
-const OPTIONS: Location.LocationTaskOptions = {
+const optionsFor = (sport: Sport): Location.LocationTaskOptions => ({
   accuracy: Location.Accuracy.BestForNavigation,
   timeInterval: 3000,
   distanceInterval: 0,
@@ -17,14 +18,14 @@ const OPTIONS: Location.LocationTaskOptions = {
   // job, and Expo drops the oldest points when too many jobs are waiting.
   deferredUpdatesInterval: 60_000,
   foregroundService: {
-    notificationTitle: 'Recording your walk',
+    notificationTitle: `Recording your ${sport}`,
     notificationBody: 'Tap to open AIBO.',
     killServiceOnDestroy: false,
   },
   activityType: Location.ActivityType.Fitness,
   pausesUpdatesAutomatically: false,
   showsBackgroundLocationIndicator: true,
-};
+});
 
 export const expoLocationRecorder: LocationRecorder = {
   async isAllowed() {
@@ -41,7 +42,7 @@ export const expoLocationRecorder: LocationRecorder = {
     return null;
   },
 
-  start: () => Location.startLocationUpdatesAsync(TASK, OPTIONS),
+  start: (sport) => Location.startLocationUpdatesAsync(TASK, optionsFor(sport)),
 
   async stop() {
     if (await Location.hasStartedLocationUpdatesAsync(TASK)) {

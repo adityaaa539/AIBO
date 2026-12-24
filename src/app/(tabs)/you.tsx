@@ -53,7 +53,7 @@ export default function YouScreen() {
       <Switcher options={VIEWS} selected={view} onSelect={setView} />
       {failed ? (
         <View style={styles.content}>
-          <LoadProblem what="Your walks" onRetry={retry} />
+          <LoadProblem what="Your activities" onRetry={retry} />
         </View>
       ) : !walks ? null : view === 'Progress' ? (
         <ScrollView contentContainerStyle={styles.content}>
@@ -65,7 +65,7 @@ export default function YouScreen() {
           keyExtractor={(walk) => String(walk.id)}
           contentContainerStyle={styles.content}
           renderItem={({ item }) => <ActivityItem walk={item} />}
-          ListEmptyComponent={<Body>No walks yet. Start one on the Record tab.</Body>}
+          ListEmptyComponent={<Body>No activities yet. Start one on the Record tab.</Body>}
         />
       )}
     </View>
@@ -87,7 +87,7 @@ function Progress({ walks, now }: { walks: WalkSummary[]; now: number }) {
       <Row>
         <Stat label="Distance" value={formatDistance(distanceMeters)} />
         <Stat label="Time" value={formatDuration(durationMs)} />
-        <Stat label="Walks" value={String(count)} />
+        <Stat label="Activities" value={String(count)} />
       </Row>
       <Body>Distance in the past 12 weeks</Body>
       <WeekChart weeks={weeks} selected={selected} onSelect={setSelected} />

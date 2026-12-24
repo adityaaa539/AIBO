@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { Sport } from '@/domain/sports';
 import { loadTodaySteps } from '@/steps/todaySteps';
 import type { StepResult } from '@/steps/types';
 
@@ -10,17 +11,17 @@ import { describeLiveSteps, describeTodaySteps } from './messages';
 import { useServices } from './ServicesProvider';
 import { useTheme } from './theme';
 
-/** Before a walk: today's steps. During a walk: the steps of this walk, live. */
-export function StepMeter({ walking }: { walking: boolean }) {
+/** Today's steps, or the steps of the activity that is being recorded, live. */
+export function StepMeter({ during = null }: { during?: Sport | null }) {
   const { steps: source } = useServices();
   const live = useStepMeter();
   const [today, setToday] = useState<StepResult | null>(null);
   useOnShow(async () => setToday(await loadTodaySteps(source)));
 
-  const { count, note } = walking ? describeLiveSteps(live) : describeTodaySteps(today);
+  const { count, note } = during ? describeLiveSteps(live) : describeTodaySteps(today);
   return (
     <View style={styles.meter}>
-      <Reading count={count} label={walking ? 'steps this walk' : 'steps today'} />
+      <Reading count={count} label={during ? `steps this ${during}` : 'steps today'} />
       {note && <Body>{note}</Body>}
     </View>
   );

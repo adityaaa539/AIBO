@@ -1,3 +1,4 @@
+import type { Sport } from '@/domain/sports';
 import type { GeoPoint } from '@/domain/types';
 import type { Walk, WalkRepository } from '@/storage/types';
 
@@ -24,7 +25,7 @@ export interface WalkSession {
   subscribe(listener: () => void): () => void;
   /** Call when the app comes on screen. Picks up an unfinished walk. */
   open(): Promise<void>;
-  start(): Promise<RecorderProblem | null>;
+  start(sport: Sport): Promise<RecorderProblem | null>;
   pause(): Promise<void>;
   resume(): Promise<RecorderProblem | null>;
   /** Returns the id of the saved walk. */
@@ -80,11 +81,11 @@ export function createWalkSession({
     setState({ phase: needsReview ? 'recording' : 'paused', walk });
   };
 
-  const tryRecording = async (): Promise<RecorderProblem | null> => {
+  const tryRecording = async (sport: Sport): Promise<RecorderProblem | null> => {
     try {
       const problem = await recorder.prepare();
       if (problem) return problem;
-      await recorder.start();
+      await recorder.start(sport);
       return null;
     } catch (error) {
       console.warn('Recording could not start', error);
@@ -106,20 +107,20 @@ export function createWalkSession({
         if (!needsReview || !walk) return;
         needsReview = false;
         const missing = now() - lastKnownTime(walk);
-        if (missing <= INTERRUPTED_AFTER_MS && (await tryRecording()) === null) return;
+        if (missing <= INTERRUPTED_AFTER_MS && (await tryRecording(walk.sport)) === null) return;
         returnedAt = now();
         setState({ phase: 'interrupted', walk });
       }),
 
-    start: () =>
+    start: (sport) =>
       inTurn(async () => {
         await load();
         if (state.phase !== 'idle') return null;
         // Ask first, so that time spent in permission dialogs is not part of the walk.
         const problem = await recorder.prepare();
         if (problem) return problem;
-        const id = await repository.start(now());
-        const failure = await tryRecording();
+        const id = await repository.start(now(), sport);
+        const failure = await tryRecording(sport);
         if (failure) {
           await repository.delete(id);
           return failure;
@@ -141,7 +142,7 @@ export function createWalkSession({
       inTurn(async () => {
         const { phase, walk } = state;
         if ((phase !== 'paused' && phase !== 'interrupted') || !walk) return null;
-        const problem = await tryRecording();
+        const problem = await tryRecording(walk.sport);
         if (problem) return problem;
         if (phase === 'interrupted') await repository.pause(walk.id, lastKnownTime(walk));
         await repository.resume(walk.id, now());

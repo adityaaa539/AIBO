@@ -1,4 +1,4 @@
-import { activeDurationMs, formatDistance, formatDuration, formatPace, paceSecondsPerKm } from '../metrics';
+import { activeDurationMs, describePace, formatDistance, formatDuration, formatPace, paceSecondsPerKm } from '../metrics';
 
 describe('active time', () => {
   test('leaves out pauses', () => {
@@ -25,6 +25,16 @@ describe('pace', () => {
 
   test('is unknown below 50 m, where it would be noise', () => {
     expect(paceSecondsPerKm(49, 60_000)).toBeNull();
+  });
+});
+
+describe('what a sport shows', () => {
+  test('pace on foot, speed on a bicycle', () => {
+    expect(describePace('run', 300)).toEqual({ label: 'Pace', value: '5:00 /km' });
+    expect(describePace('ride', 144)).toEqual({ label: 'Speed', value: '25.0 km/h' });
+  });
+  test('a dash when it is unknown', () => {
+    expect(describePace('ride', null)).toEqual({ label: 'Speed', value: '–' });
   });
 });
 

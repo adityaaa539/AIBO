@@ -1,10 +1,12 @@
 import type { HiddenPlace } from '@/domain/hideEnds';
-import type { GeoPoint, Segment } from '@/domain/types';
+import type { Sport } from '@/domain/sports';
+import type { GeoPoint, Recording } from '@/domain/types';
 import type { StepReading } from '@/steps/types';
 
 export type WalkStatus = 'recording' | 'paused' | 'finished';
 
-export interface Walk {
+/** One activity of any sport. Named when there were only walks. */
+export interface Walk extends Recording {
   id: number;
   status: WalkStatus;
   startedAt: number;
@@ -12,18 +14,18 @@ export interface Walk {
   steps: StepReading | null;
   /** Its id on the server, if it was ever shared. The server knows whether it still is. */
   shareId: string | null;
-  segments: Segment[];
 }
 
 export interface WalkSummary {
   id: number;
+  sport: Sport;
   startedAt: number;
   durationMs: number;
   distanceMeters: number;
 }
 
 export interface WalkRepository {
-  start(at: number): Promise<number>;
+  start(at: number, sport: Sport): Promise<number>;
   pause(walkId: number, at: number): Promise<void>;
   resume(walkId: number, at: number): Promise<void>;
   finish(walkId: number, at: number): Promise<void>;
