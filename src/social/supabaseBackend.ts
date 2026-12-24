@@ -1,4 +1,4 @@
-import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
 
 import type { Place } from '@/domain/types';
 
@@ -52,7 +52,37 @@ const toSummary = (row: SharedWalkRow): SharedWalkSummary => ({
 });
 const toPlace = ([longitude, latitude]: [number, number]): Place => ({ latitude, longitude });
 
-export function createSupabaseBackend({ url, key, storage, fetch }: Options): SocialBackend & FriendsBackend & SharingBackend {
+type Backend = SocialBackend & FriendsBackend & SharingBackend;
+
+/**
+ * Without a connection the library tries for 25 seconds to renew an expired sign-in, and then
+ * repeats that failure for a minute even if the connection is back. So after the first failed try
+ * this connection is given up: `lost` rejects, and nothing more is sent through it. The stored
+ * sign-in stays, and a new connection can use it.
+ */
+function connect({ url, key, storage, fetch = globalThis.fetch }: Options) {
+  let isLost = false;
+  let giveUp: (error: SocialError) => void;
+  const lost = new Promise<never>((_, reject) => (giveUp = reject));
+  lost.catch(() => {});
+
+  const watchedFetch: typeof fetch = async (input, init) => {
+    if (isLost) throw new TypeError('This connection was given up');
+    if (!String(input).includes('grant_type=refresh_token')) return fetch(input, init);
+    const lose = (cause: unknown) => {
+      isLost = true;
+      giveUp(new SocialError('offline', cause));
+    };
+    try {
+      const response = await fetch(input, init);
+      if (response.status >= 500) lose(response.status);
+      return response;
+    } catch (error) {
+      lose(error);
+      throw error;
+    }
+  };
+
   const client = createClient(url, key, {
     auth: {
       storage,
@@ -61,11 +91,27 @@ export function createSupabaseBackend({ url, key, storage, fetch }: Options): So
       // An expired sign-in is renewed when it is needed, not in the background during a walk.
       autoRefreshToken: false,
     },
-    global: { fetch },
+    global: { fetch: watchedFetch },
     // Say at once that there is no connection. The person can try again.
     db: { retry: false },
   });
+  return { backend: createBackend(client), lost, isLost: () => isLost };
+}
 
+export function createSupabaseBackend(options: Options): Backend {
+  let connection = connect(options);
+  const withConnection =
+    (name: keyof Backend) =>
+    (...args: unknown[]) => {
+      if (connection.isLost()) connection = connect(options);
+      const action = connection.backend[name] as (...args: unknown[]) => Promise<unknown>;
+      return Promise.race([action(...args), connection.lost]);
+    };
+  const names = Object.keys(connection.backend) as (keyof Backend)[];
+  return Object.fromEntries(names.map((name) => [name, withConnection(name)])) as unknown as Backend;
+}
+
+function createBackend(client: SupabaseClient): Backend {
   return {
     async getUserId() {
       const { data, error } = await client.auth.getSession();

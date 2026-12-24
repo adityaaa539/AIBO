@@ -2,12 +2,23 @@ import { useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet } from 'react-native';
 
 import type { StepAccess } from '@/steps/types';
+import type { AccountState } from '@/social/account';
 import { SocialError } from '@/social/types';
 import { Body, Button, Card, Row } from '@/ui/components';
 import { deleteWithShared } from '@/ui/deleteShared';
 import { useAccount, useOnShow, useSession } from '@/ui/hooks';
 import { ACCOUNT_PROBLEMS, confirmDelete, STEP_ACCESS_NOTES } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
+
+const REMOVED_FOR_FRIENDS = 'Friends will no longer see walks you shared.';
+/** What happens to shared walks when all walks are deleted. */
+const SHARED_NOTES: Record<AccountState['kind'], string> = {
+  checking: 'If you are signed in, friends will no longer see walks you shared.',
+  'signed-out': 'If you shared walks with friends, sign in first to remove them there too.',
+  unnamed: REMOVED_FOR_FRIENDS,
+  ready: REMOVED_FOR_FRIENDS,
+  unreachable: REMOVED_FOR_FRIENDS,
+};
 
 export default function SettingsScreen() {
   const { repository, steps, account, sharing } = useServices();
@@ -27,16 +38,17 @@ export default function SettingsScreen() {
     }
   };
   const unshareAll = async () => {
-    if (accountState.kind !== 'ready') throw new SocialError('offline');
-    await sharing.unshareAll(accountState.userId);
+    // The sign-in may still be being checked, or the last check may have failed.
+    if (account.getState().kind !== 'ready') await account.refresh();
+    const state = account.getState();
+    if (state.kind === 'unreachable') throw new SocialError(state.problem);
+    if (state.kind === 'ready') await sharing.unshareAll(state.userId);
   };
   const deleteAll = () =>
     confirmDelete(
       'Delete all walks?',
-      isSignedIn
-        ? 'All routes, times and steps will be deleted from this phone, and friends will no longer see walks you shared. This cannot be undone.'
-        : 'All routes, times and steps will be deleted from this phone. This cannot be undone.',
-      () => (isSignedIn ? deleteWithShared(unshareAll, repository.deleteAll) : repository.deleteAll()),
+      `All routes, times and steps will be deleted from this phone. ${SHARED_NOTES[accountState.kind]} This cannot be undone.`,
+      () => deleteWithShared(unshareAll, repository.deleteAll),
     );
 
   const signOut = async () => {

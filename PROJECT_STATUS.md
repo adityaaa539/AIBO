@@ -1,6 +1,6 @@
 # Project status
 
-Last checked against the code: **2026-12-24**, app version **0.5.0** (version code 6).
+Last checked against the code: **2026-12-24**, app version **0.5.1** (version code 7).
 
 Read this file before changing anything, and update it in the same commit as the change. How to build and
 run is in [README.md](README.md). Why things are the way they are is in [docs/](docs/).
@@ -20,7 +20,7 @@ AIBO is an ongoing product, not a blank project.
 
 | Checks | Command | Last result |
 | --- | --- | --- |
-| App | `npm test`, `npm run typecheck`, `npm run lint` | 236 tests pass, no errors |
+| App | `npm test`, `npm run typecheck`, `npm run lint` | 243 tests pass, no errors |
 | Loop server | in `server`: `npm test`, `npm run typecheck` | 37 tests pass, no errors |
 | Database rules | in `supabase`: `npm test`, `npm run typecheck` | 26 tests pass, no errors |
 
@@ -53,13 +53,13 @@ AIBO is an ongoing product, not a blank project.
 
 ## Known bugs
 
-| # | Bug | Effect | Cause |
-| --- | --- | --- | --- |
-| 1 | "Delete all walks" can leave shared walks visible to friends | If it is tapped while the app is still checking the sign-in, the copies on the server stay and nothing is said. They can still be removed on the Friends tab. | `settings.tsx` treats "checking" like "signed out" |
-| 2 | The Friends tab shows only a spinner for about 25 seconds when offline | Happens if the last sign-in check was over an hour ago. Then the message and "Try again" appear. It also makes bug 1 more likely. | The Supabase library retries an expired sign-in for that long |
+None known at the moment. Much has not been tried outdoors or with two people yet, see above.
+Limits that are not bugs are listed in the README under "Known limits".
 
-Both were reproduced on 2026-12-24 and are not fixed yet. Limits that are not bugs are listed in the README under
-"Known limits".
+| Fixed in | Bug | Cause | Fix |
+| --- | --- | --- | --- |
+| 0.5.1 | "Delete all walks" could leave shared walks visible to friends without saying so | Settings treated "still checking the sign-in" like "signed out" | It finishes the check first. If that fails, it asks before deleting only on the phone. Someone signed out is told to sign in first. |
+| 0.5.1 | Without internet, the Friends tab showed only a spinner for about 25 seconds. For a minute after that, trying again could not work. | The Supabase library retries an expired sign-in for that long and then repeats the failure | `connect` in `supabaseBackend.ts` gives up at the first failure and starts a fresh connection. The stored sign-in stays. |
 
 `npm audit` reports 21 moderate findings. All come from two file search packages (`glob`, `minimatch`) used
 by build and test tools. The fix it offers would move Expo back to version 52, so do not run
@@ -113,8 +113,7 @@ Checked from outside on 2026-12-23: without signing in, every table and function
 
 **Development**
 
-1. Fix bugs 1 and 2, then build a new APK.
-2. Fix what the outdoor tests and the test with two people show.
+1. Fix what the outdoor tests and the test with two people show.
 
 **For the owner**
 

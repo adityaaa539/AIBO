@@ -1,4 +1,4 @@
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { Alert, Share } from 'react-native';
 
@@ -610,6 +610,37 @@ describe('sharing', () => {
     await press('Delete all walks');
     await confirmAlert();
     expect(online.walks).toEqual([bensWalk]);
+    expect(await mockServices.repository.listFinished()).toEqual([]);
+  });
+
+  test('deleting all walks while the sign-in is still being checked removes shared ones too', async () => {
+    await saveLongWalk();
+    online.walks = [{ ...bensWalk, id: 'mine', ownerId: 'me' }];
+    const { refresh } = mockServices.account;
+    const slow = jest.spyOn(mockServices.account, 'refresh').mockReturnValue(new Promise(() => {}));
+    await open('/settings');
+    await press('Delete all walks');
+    expect(jest.mocked(Alert.alert).mock.lastCall?.[1]).toMatch(/friends/);
+    slow.mockImplementation(refresh);
+    online.reachable = false;
+    await confirmAlert();
+    expect(jest.mocked(Alert.alert).mock.lastCall?.[0]).toMatch(/still see/);
+    expect(await mockServices.repository.listFinished()).toHaveLength(1);
+    online.reachable = true;
+    await press('Delete all walks');
+    await confirmAlert();
+    expect(online.walks).toEqual([]);
+    expect(await mockServices.repository.listFinished()).toEqual([]);
+  });
+
+  test('someone signed out is told that shared walks stay', async () => {
+    online.userId = null;
+    await saveLongWalk();
+    await open('/settings');
+    await waitFor(() => expect(mockServices.account.getState().kind).toBe('signed-out'));
+    await press('Delete all walks');
+    expect(jest.mocked(Alert.alert).mock.lastCall?.[1]).toMatch(/sign in first/);
+    await confirmAlert();
     expect(await mockServices.repository.listFinished()).toEqual([]);
   });
 

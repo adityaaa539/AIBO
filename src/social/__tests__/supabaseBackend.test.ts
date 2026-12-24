@@ -107,6 +107,65 @@ test('signing in without a connection is reported as such', async () => {
   await expect(backend.signIn('id-token', 'nonce')).rejects.toMatchObject({ problem: 'offline' });
 });
 
+describe('an expired sign-in', () => {
+  // The clock stands still, so waiting for a retry would never end.
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const RENEW = '/auth/v1/token?grant_type=refresh_token';
+  const expired = async (answers: Record<string, Answer>) => {
+    const all: Record<string, Answer> = {
+      '/auth/v1/token?grant_type=id_token': { body: session(-10) },
+      '/rest/v1/profiles?select': { body: [{ display_name: 'Asha' }] },
+      ...answers,
+    };
+    const context = setup(all);
+    await context.backend.signIn('id-token', 'nonce');
+    context.requests.length = 0;
+    return { ...context, answers: all };
+  };
+
+  test.each<[string, Answer]>([
+    ['without a connection', 'offline'],
+    ['when the server is down', { status: 503, body: {} }],
+  ])('says so at once %s, and stays signed in', async (_, answer) => {
+    const { backend, stored } = await expired({ [RENEW]: answer });
+    await expect(backend.getUserId()).rejects.toMatchObject({ problem: 'offline' });
+    await expect(backend.getName('me')).rejects.toMatchObject({ problem: 'offline' });
+    await expect(backend.signOut()).rejects.toMatchObject({ problem: 'offline' });
+    expect(stored.size).toBe(1);
+  });
+
+  test('works again as soon as the connection is back', async () => {
+    const { backend, answers, requests } = await expired({ [RENEW]: 'offline' });
+    await expect(backend.getUserId()).rejects.toMatchObject({ problem: 'offline' });
+    answers[RENEW] = { body: { ...session(), access_token: 'renewed' } };
+    expect(await backend.getUserId()).toBe('me');
+    expect(await backend.getName('me')).toBe('Asha');
+    expect(requests.at(-1)?.headers.get('authorization')).toBe('Bearer renewed');
+  });
+
+  test('an action reported as failed is not carried out later', async () => {
+    const { backend, answers, requests } = await expired({
+      [RENEW]: 'offline',
+      '/rest/v1/shared_walks': { status: 204 },
+    });
+    await expect(backend.unshareAll('me')).rejects.toMatchObject({ problem: 'offline' });
+    answers[RENEW] = { body: session() };
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(requests.map(({ path }) => path)).toEqual([RENEW]);
+  });
+
+  test('a sign-in that the server refuses is forgotten', async () => {
+    const { backend, stored } = await expired({
+      [RENEW]: { status: 400, body: { code: 'refresh_token_not_found', message: 'gone' } },
+    });
+    await expect(backend.getUserId()).rejects.toMatchObject({ problem: 'failed' });
+    expect(stored.size).toBe(0);
+    expect(await backend.getUserId()).toBeNull();
+  });
+});
+
 describe('friends', () => {
   test('lists friends and blocked people by name', async () => {
     const { backend } = setup({
