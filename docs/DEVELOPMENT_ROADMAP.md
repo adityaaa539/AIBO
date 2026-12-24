@@ -19,6 +19,8 @@ and the owner's approval.
 
 ## Phase 2: Activity engine
 
+Plan, waiting for approval: [PLAN-PHASE-2.md](PLAN-PHASE-2.md).
+
 Sports with their own rules (T9), GPS warning and quality (T2), current pace and speed, elevation gain, faster
 recording for long activities (T5), filter tuned with real walks (T15), simulation mode, GPX export (T3).
 **Needs the outdoor tests.** Without them the numbers are only tested on artificial data.

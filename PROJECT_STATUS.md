@@ -67,6 +67,7 @@ Found in the audit of 2026-12-24, **not fixed yet**. All details: [TECHNICAL_DEB
 | ID | Bug | Evidence |
 | --- | --- | --- |
 | T2 | No warning when GPS is lost or location is switched off during a walk | Seen in the code |
+| T19 | When the phone has no height, speed or accuracy, a point is saved with 0 instead of "missing". A point without accuracy then counts as perfectly accurate. | Read in the library's code |
 | T12 | A shared walk older than the latest 50 cannot be stopped alone if it was deleted "here only" | Seen in the code |
 
 Limits that are not bugs are listed in the README under "Known limits".
@@ -137,7 +138,7 @@ too, but they were only tested in the test database.
 
 **Development**
 
-1. Phase 2, after a short plan and the owner's approval.
+1. Phase 2, once the owner approves the [plan](docs/PLAN-PHASE-2.md).
 2. Read the dark map outdoors in sunlight. Parks stand out less than in the old light style.
 3. Fix what the outdoor tests and the test with two people show.
 
