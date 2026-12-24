@@ -1,0 +1,40 @@
+# The same checks as in PROJECT_STATUS.md. Uses no secrets and builds no app.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.part.name }}
+    # A branch with a pull request would otherwise be checked twice.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: App, folder: . }
+          - { name: Loop server, folder: server }
+          - { name: Database rules, folder: supabase }
+    defaults:
+      run:
+        working-directory: ${{ matrix.part.folder }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.part.folder }}/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run lint --if-present
