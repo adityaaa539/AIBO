@@ -9,6 +9,8 @@ outdoor tests [below](#outdoor-tests) still have to be done on a real phone. Sta
 (Social) is written too. Google sign-in works on a real phone; friends, sharing and the leaderboard still
 have to be tried with two people.
 
+What is done, open and next: **[PROJECT_STATUS.md](PROJECT_STATUS.md)**
+
 Design: [docs/DESIGN.md](docs/DESIGN.md) · Plans:
 [Stage 1](docs/PLAN-STAGE-1.md), [Stage 2](docs/PLAN-STAGE-2.md),
 [Stage 3](docs/PLAN-STAGE-3.md) · Routing service:

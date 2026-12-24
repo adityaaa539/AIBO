@@ -1,6 +1,6 @@
 # Stage 1 plan: Track
 
-Status: **waiting for approval.** No app code is written until this is approved.
+Status: **approved and built.** The outdoor tests are still open. See [PROJECT_STATUS.md](../PROJECT_STATUS.md).
 Versions and docs checked on 2026-12-23. The design is in [DESIGN.md](DESIGN.md).
 
 ## Changes to the brief
