@@ -42,7 +42,17 @@ export interface Tracker {
   getTrack(): Track;
 }
 
-export function createTracker(sport: Sport): Tracker {
+/** Hears what the tracker makes of a recording. */
+export interface TrackListener {
+  /** The next reading does not follow on from the last one. */
+  onBreak(): void;
+  /** A reading that is good enough. */
+  onReading(point: GeoPoint): void;
+  /** A movement that counts for the distance. */
+  onMove(from: GeoPoint, to: GeoPoint, meters: number): void;
+}
+
+export function createTracker(sport: Sport, listener?: TrackListener): Tracker {
   const maxSpeed = MAX_SPEED_KMH[sport] / 3.6;
   let distanceMeters = 0;
   let recent: Track['recent'] = [];
@@ -64,6 +74,7 @@ export function createTracker(sport: Sport): Tracker {
     elsewhere = null;
     recent = [];
     climb.pause();
+    listener?.onBreak();
     if (point) follow(point);
   };
   /** Counts every accepted reading, also the ones that are too close to move the anchor. */
@@ -73,6 +84,7 @@ export function createTracker(sport: Sport): Tracker {
       ({ time }) => point.time - time <= PACE_RULES.windowMs,
     );
     climb.add(point);
+    listener?.onReading(point);
   };
 
   return {
@@ -100,6 +112,7 @@ export function createTracker(sport: Sport): Tracker {
       if (moved >= needed) {
         if (speedBetween(anchor, point) >= rules.minSpeedMetersPerSecond) {
           distanceMeters += moved;
+          listener?.onMove(anchor, point, moved);
           line.push(point);
           shown = null;
         }
@@ -121,8 +134,8 @@ export function createTracker(sport: Sport): Tracker {
 }
 
 /** A tracker that has seen the whole recording and can go on from there. */
-export function trackRecording({ sport, segments }: Recording): Tracker {
-  const tracker = createTracker(sport);
+export function trackRecording({ sport, segments }: Recording, listener?: TrackListener): Tracker {
+  const tracker = createTracker(sport, listener);
   segments.forEach(({ points }, i) => {
     if (i > 0) tracker.pause();
     inOrder(points).forEach(tracker.add);

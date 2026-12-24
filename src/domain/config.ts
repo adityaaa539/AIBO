@@ -54,3 +54,16 @@ export const PACE_RULES = {
   /** Slower than this is standing. */
   minSpeedMetersPerSecond: 0.5,
 };
+
+export const SPLIT_RULES = {
+  partMeters: 1000,
+  /** From this distance on, parts of 1 km would be a very long list. */
+  longFromMeters: 20_000,
+  longPartMeters: 5000,
+};
+
+export const CHART_RULES = {
+  /** Each value is an average of this time. Shorter ones show changes that never happened. */
+  windowMs: { walk: 120_000, run: 120_000, ride: 60_000, hike: 120_000 } satisfies Record<Sport, number>,
+  everyMs: 15_000,
+};
