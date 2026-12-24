@@ -7,7 +7,8 @@ and only needed for friends. A small server is used only to find loops.
 **Status:** Stage 1 (Track) and Stage 2 (Suggest) are written and their automated tests pass. The
 outdoor tests [below](#outdoor-tests) still have to be done on a real phone. Stage 3
 (Social) is written too. Google sign-in works on a real phone; friends, sharing and the leaderboard still
-have to be tried with two people. Since 0.8.0 it records four sports and exports GPX files.
+have to be tried with two people. Since 0.8.0 it records four sports and exports GPX files. Since 0.9.0
+activities have names, notes, splits and charts, and everything can be saved in a backup file.
 
 What is done, open and next: **[PROJECT_STATUS.md](PROJECT_STATUS.md)** · Where it is going:
 [vision](docs/PROJECT_VISION.md), [roadmap](docs/DEVELOPMENT_ROADMAP.md)
@@ -158,6 +159,9 @@ flowchart TD
   UI --> Domain["Distance, pace, time<br/>src/domain"]
   UI --> Export["GPX export<br/>src/export"]
   Export --> Share["Android share menu"]
+  UI --> Backup["Backup and restore<br/>src/backup"]
+  Backup --> Share
+  Backup --> Repo
   Session --> Recorder["LocationRecorder"]
   Session --> Repo
   UI --> Meter["StepMeter<br/>live, during a walk"]
@@ -188,6 +192,10 @@ place that picks the implementations.
 - **While recording** only new points are calculated (`createTracker` in `src/domain/track.ts`), so long activities stay fast.
 - **Climb** averages the heights over a minute and counts only rises of 10 m or more (`src/domain/climb.ts`). If the phone
   gives too few good heights, it is unknown.
+- **Splits and charts** (`src/domain/along.ts`) listen to the same calculation as the distance, so they always add up to it.
+  The charts show averages over 2 minutes, for rides 1 minute. In simulations, shorter ones showed changes of pace that never happened.
+- **Backup file.** One line of JSON for each activity, then the hidden circles and a checksum (`src/backup/backupFile.ts`).
+  Restoring checks the whole file first and then adds what is missing in one step. An activity is recognised by its exact start time.
 - **Interrupted walks.** Points are saved as they arrive. If Android closes the app, you can resume,
   finish or discard the walk when you open it again.
 - **Suggestions.** The server measures loops: parks, main roads, lighting. The phone ranks them in
@@ -233,7 +241,13 @@ place that picks the implementations.
 - Climb is an estimate and can be tens of metres off. Phones measure height much less precisely than position.
 - The heights in an exported file count from a mathematical earth shape (WGS 84), as the phone delivers them. They can
   differ from the height above sea level by tens of metres.
-- An exported file contains the exact route with start and end. AIBO cannot read it back in yet.
+- An exported GPX file contains the exact route with start and end, names and notes. AIBO cannot read GPX, only its own backup.
+- **A backup file contains everything, also where you live, and is not encrypted.** Keep it where only you have access.
+  It is made by hand. Android does not tell AIBO whether the file was saved, so the app asks.
+- Restoring also brings back activities that you deleted after the backup. Backups have about 0.15 MB for each hour of
+  recording and can be read up to 150 MB, about 1,000 hours.
+- Height in the chart counts from the start, because phones do not know the height above sea level well. It can be off by several metres.
+- Name and notes stay on the phone. Friends do not see them.
 - The GPS status is only up to date while the app is open. There is no warning while the screen is off.
 - Friends who still use version 0.7.0 or older see every shared activity as a walk.
 - Rides do not count for the weekly distance with friends.
@@ -258,6 +272,9 @@ Fill this in after testing the release version.
 | Walk on flat ground, then up a known hill | Note the climb shown | |
 | Switch location off and on during a walk | The Record tab says so | |
 | Export an activity and open it in another app | Same route, date and sport | |
+| Compare the splits with another app or a measured kilometre | Within 5% | |
+| Slide a finger over the charts | Numbers and the place on the map follow, scrolling still works | |
+| Save a backup, restore it after a new installation | Everything is back | |
 | Count 500 steps by hand during a walk, read the app 10 minutes later | Note the difference | |
 | Compare the live step count with the same 500 steps | Note the difference | |
 | Force-stop the app during a walk, open it again | Walk can be resumed or finished | |

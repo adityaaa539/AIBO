@@ -1,7 +1,15 @@
 # Phase 3 plan: Core product
 
-Status: **waiting for approval**, 2026-12-24. Nothing of this is built. It follows
-[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+Status: **approved with all recommendations on 2026-12-24. Steps 1 to 5 (0.9.0) are built.** Steps 6 to 11 (0.10.0) wait for the
+owner's approval after trying 0.9.0. It follows [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+
+What became different in 0.9.0:
+
+- The backup is a text file, not a copy of the database. So every value is checked before anything is saved, and a foreign
+  file is never opened as a database. It is larger than planned: about 0.15 MB for each hour, measured.
+- Android does not tell the app whether a file was really saved. AIBO asks, and only then stops reminding.
+- The reminder looks at activities that are in no backup for two weeks, not at the age of the last backup.
+- From 20 km on, splits are 5 km long instead of 1 km.
 
 It becomes two versions, with a stop and your approval in between:
 

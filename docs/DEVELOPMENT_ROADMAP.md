@@ -25,9 +25,9 @@ Sports with their own rules (T9), GPS warning and quality (T2), current pace and
 recording for long activities (T5), filter tuned with real walks (T15), simulation mode, GPX export (T3).
 **Needs the outdoor tests.** Without them the numbers are only tested on artificial data.
 
-## Phase 3: Core product
+## Phase 3: Core product (first half built in 0.9.0)
 
-Plan, waiting for approval: [PLAN-PHASE-3.md](PLAN-PHASE-3.md).
+Plan and results: [PLAN-PHASE-3.md](PLAN-PHASE-3.md). Names and notes, splits, charts and backup are done. The rest is 0.10.0.
 
 Names and notes, splits, charts, elevation profile, photos, full profile, optional backup, sending when back online.
 
@@ -54,7 +54,7 @@ Security review, performance, Google Play release, paid plans if AIBO becomes co
 | 1 | Email sign-up? **Decided: Google only for now.** | Later | When it comes back: Supabase's own mail service sends [2 emails an hour](https://supabase.com/docs/guides/auth/rate-limits) and is meant for the project team. Real use needs a mail service and normally a domain of your own. |
 | 2 | Followers: must each one be accepted, or can anyone follow? | Phase 4 | Accept each one, public only if a person chooses it |
 | 3 | Personal project or commercial product? | Phase 7, subscription page | Decide before charging money. Vercel's free plan is for non-commercial use. |
-| 4 | Backup: only on the phone, or optional online? | Phase 3 | Optional and off by default |
+| 4 | Backup? **Decided: a file that you save yourself.** | – | Android's own backup could be added later |
 | 5 | iPhone version? | Later | Android first. iPhone needs a paid Apple developer account. |
 
 ## Biggest risks

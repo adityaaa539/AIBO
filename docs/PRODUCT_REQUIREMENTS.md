@@ -37,9 +37,9 @@ Phases: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 | Requirement | State | Phase |
 | --- | --- | --- |
 | Map, distance, time, pace, steps, date, delete | Works | – |
-| Name, notes, visibility | Partly: share or not | 3 |
+| Name, notes, visibility | Name and notes since 0.9.0, only for yourself. Visibility: share or not. | 3 |
 | Average speed for rides, climb | Works since 0.8.0 | – |
-| Elevation profile, splits, pace and speed charts | Open | 3 |
+| Elevation profile, splits, pace and speed charts | Works since 0.9.0 | – |
 | Calories as an estimate | Open. Needs weight, otherwise it stays unknown. | 5 |
 | Photos | Open. Location data must be removed from each picture. | 3 |
 | Weather | Open. Needs a service, and sends a rounded place to it. | 6 |
@@ -86,7 +86,7 @@ Phases: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Not in the prompt, but needed
 
-- **Export and backup.** Export as GPX works since 0.8.0. AIBO cannot read the file back in yet, and there is no backup: phase 3.
+- **Export and backup.** Export as GPX works since 0.8.0. A backup file that AIBO can restore works since 0.9.0.
 - **Release on Google Play:** privacy policy, page for account deletion, declarations for health and location data.
 - **Subscription page:** only when there is something to sell. Vercel's free plan does not allow commercial use.
 

@@ -7,7 +7,7 @@ becomes its own migration file with tests, which the owner runs in Supabase.
 
 | Where | Tables |
 | --- | --- |
-| Phone (SQLite, version 4) | `walks` (with `sport` since 0.8.0), `segments` (stretches between pauses), `points` (time, place, accuracy, and since 0.6.0 altitude, its accuracy, speed), `hidden_places` |
+| Phone (SQLite, version 5) | `walks` (with `sport` since 0.8.0, `name`, `notes` and `unsaved_since` since 0.9.0), `segments` (stretches between pauses), `points` (time, place, accuracy, and since 0.6.0 altitude, its accuracy, speed), `hidden_places` |
 | Supabase (Postgres) | `profiles`, `invites`, `friendships`, `blocks`, `shared_walks`, `weekly_distances` |
 
 ## Principles
@@ -22,7 +22,7 @@ becomes its own migration file with tests, which the owner runs in Supabase.
 
 | Phase | Change |
 | --- | --- |
-| 3 | `walks.name`, `walks.notes`, new table `outbox` for what still has to be sent |
+| 3 | Name and notes: done in 0.9.0. Open for 0.10.0: photos, and a table `outbox` for what still has to be sent |
 | 5 | `goals`, `achievements` |
 
 Table names stay. Renaming `walks` would bring risk and no benefit.

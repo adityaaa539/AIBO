@@ -1,8 +1,8 @@
 # Project status
 
-Last checked against the code: **2026-12-24**, version **0.8.0** (version code 10). Where AIBO is going:
+Last checked against the code: **2026-12-24**, version **0.9.0** (version code 11). Where AIBO is going:
 [PROJECT_VISION.md](docs/PROJECT_VISION.md). The database online matches
-this version. 0.7.0 works with it too.
+this version, which needed no change there. 0.7.0 and 0.8.0 work with it too.
 
 Read this file before changing anything, and update it in the same commit as the change. How to build and
 run is in [README.md](README.md). Why things are the way they are is in [docs/](docs/).
@@ -24,7 +24,7 @@ GitHub runs the same checks after every push (`.github/workflows/checks.yml`).
 
 | Checks | Command | Last result |
 | --- | --- | --- |
-| App | `npm test`, `npm run typecheck`, `npm run lint` | 351 tests pass, no errors |
+| App | `npm test`, `npm run typecheck`, `npm run lint` | 399 tests pass, no errors |
 | Loop server | in `server`: `npm test`, `npm run typecheck` | 37 tests pass, no errors |
 | Database rules | in `supabase`: `npm test`, `npm run typecheck` | 50 tests pass, no errors |
 
@@ -41,6 +41,9 @@ GitHub runs the same checks after every push (`.github/workflows/checks.yml`).
 | GPS status while the app is open | `src/domain/gps.ts`, `src/ui/GpsMeter.tsx` | New in 0.8.0 |
 | Current pace or speed, estimated climb | `src/domain/track.ts`, `src/domain/climb.ts` | New in 0.8.0 |
 | Export one or all activities as GPX | `src/export` | New in 0.8.0 |
+| Name and notes, only on the phone and in exported files | `src/app/edit/[id].tsx`, `src/domain/description.ts` | New in 0.9.0 |
+| Splits, charts of pace and height with the place on the map | `src/domain/along.ts`, `src/ui/Splits.tsx`, `src/ui/AlongCharts.tsx` | New in 0.9.0 |
+| Backup file with everything, restore, reminder after two weeks | `src/backup`, `src/ui/BackupCard.tsx` | New in 0.9.0 |
 | Invented route for development builds | `src/recording/simulatedRecorder.ts` | Tests only, never on a phone |
 | Steps of a walk from Health Connect | `src/steps/walkSteps.ts` | Not yet outdoors |
 | Step meter: today's steps, live estimate during a walk | `src/steps/stepMeter.ts`, `src/ui/StepMeter.tsx` | No report yet |
@@ -61,7 +64,7 @@ GitHub runs the same checks after every push (`.github/workflows/checks.yml`).
 
 - **Goals and records.** Weekly totals exist since 0.6.0, the rest is planned for phase 5.
 - **Distance filter:** its values come from artificial data and still have to be tuned with real recordings (T15).
-- **Backup:** activities can be exported, but AIBO cannot read the file back in.
+- **Backup** is made by hand and not encrypted. Android does not tell AIBO whether the file was saved, so the app asks.
 - **iOS:** never built or tested. Steps and Google sign-in have no iOS version.
 - **Google Play:** no store listing, privacy policy or web page for account deletion. The last two are
   required for apps with accounts.
@@ -100,7 +103,7 @@ Screens (src/app, src/ui)
    +-- WalkSession, LocationRecorder    expo-location, foreground service
    +-- WalkRepository                   SQLite on the phone
    +-- StepSource, StepMeter            Health Connect, phone step sensor
-   +-- FileSharer                       GPX export, Android share menu
+   +-- FileSharer                       GPX export and backup, Android share menu and file chooser
    +-- RouteSuggester                   server/ on Vercel --> HeiGIT
    +-- Account, FriendsBackend,
        SharingBackend                   Supabase (Mumbai), Google sign-in
@@ -130,6 +133,10 @@ Never edit a migration that has been released. Add a new one.
 | 2 | 0.5.0 | `walks.share_id`, new table `hidden_places` |
 | 3 | 0.6.0 | `points.altitude`, `points.altitude_accuracy`, `points.speed` |
 | 4 | 0.8.0 | `walks.sport`, old ones are walks. Zeros that meant "missing" become empty. |
+| 5 | 0.9.0 | `walks.name`, `walks.notes`, `walks.unsaved_since` (when something first changed that is in no backup) |
+
+The backup file has its own version number (`src/backup/backupFile.ts`). **When a new column or table holds data of the
+person, add it to the backup too**, and keep reading older files.
 
 **On Supabase** (`supabase/migrations`)
 
@@ -155,7 +162,7 @@ too, but they were only tested in the test database.
 
 **For the owner**
 
-1. Install 0.8.0.
+1. Install 0.9.0, save a backup and look at the charts of a real walk.
 2. Do the [outdoor tests](README.md#outdoor-tests) on the OnePlus 13s, ideally one walk and one ride of known length.
 3. Try friends, sharing and the leaderboard with a second person.
 4. Keep the signing key (`aibo-signing-key.zip`) safe. It is needed for every update and is not in this repository.
@@ -164,8 +171,9 @@ too, but they were only tested in the test database.
 ## Next development phase
 
 **Phase 1 of [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), "Foundation", is complete** (0.6.0 and 0.7.0). Email sign-up was left out: the owner chose Google only for now.
-**Phase 2, "Activity engine", is built** (0.8.0) except tuning the filter, which needs outdoor recordings. Next is phase 3,
-"Core product", once the owner approves the [plan](docs/PLAN-PHASE-3.md).
+**Phase 2, "Activity engine", is built** (0.8.0) except tuning the filter, which needs outdoor recordings. **Phase 3, "Core product", is half
+built**: 0.9.0 has everything on the phone. 0.10.0 brings photos, names for friends, a profile picture and sending later. It needs
+a new SQL file and the owner's approval first ([plan](docs/PLAN-PHASE-3.md), steps 6 to 11).
 
 Planning: [requirements](docs/PRODUCT_REQUIREMENTS.md) · [architecture](docs/SYSTEM_ARCHITECTURE.md) ·
 [database](docs/DATABASE_SCHEMA.md) · [API](docs/API_SPECIFICATION.md) ·

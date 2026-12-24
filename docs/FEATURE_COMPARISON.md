@@ -9,7 +9,7 @@ Checked on 2026-12-24. How sure each statement is:
 
 Nothing here describes how Strava works inside.
 
-| Area | Strava | AIBO 0.8.0 | Our direction |
+| Area | Strava | AIBO 0.9.0 | Our direction |
 | --- | --- | --- | --- |
 | Main navigation | Home, Maps, Workout, Groups, You [O] | Home, Maps, Record, Friends, You | Same structure, Record stands out |
 | Recording | Free, many sports [S, G] | Walk, run, ride and hike, offline, no account, GPS quality shown | More sports |
