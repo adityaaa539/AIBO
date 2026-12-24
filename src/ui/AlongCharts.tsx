@@ -7,12 +7,12 @@ import { describePace, formatDistance } from '@/domain/metrics';
 import { distanceTicks, heightScale, speedScale } from '@/domain/scale';
 import type { Sport } from '@/domain/sports';
 
-import { Body, Row, Stat } from './components';
+import { Body } from './components';
 import { space, type, useTheme } from './theme';
 
 const HEIGHT = 130;
 const INSET = 10;
-const LABELS_WIDTH = 62;
+const LABELS_WIDTH = 54;
 
 const paceAt = (sport: Sport, metersPerSecond: number) =>
   // Slower than an hour per kilometre is standing.
@@ -34,7 +34,6 @@ interface Props {
 /** Pace and height over the distance, one below the other, so that they can be compared. */
 export function AlongCharts({ sport, samples, windowMs, selected, onSelect }: Props) {
   const { label } = describePace(sport, null);
-  const chosen = selected === null ? null : samples[selected];
   const speeds = useMemo(() => samples.map(({ metersPerSecond }) => metersPerSecond), [samples]);
   const heights = useMemo(() => samples.map(({ height }) => height), [samples]);
   const known = heights.filter((height) => height !== null);
@@ -43,25 +42,15 @@ export function AlongCharts({ sport, samples, windowMs, selected, onSelect }: Pr
 
   return (
     <View style={styles.charts}>
-      {chosen ? (
-        <Row>
-          <Stat even label="Distance there" value={formatDistance(chosen.meters)} />
-          <Stat even label={`${label} there`} value={paceAt(sport, chosen.metersPerSecond)} />
-          {known.length > 0 && (
-            <Stat even label="Height there" value={chosen.height === null ? '–' : signed(chosen.height)} />
-          )}
-        </Row>
-      ) : (
-        <Body>Slide a finger along a chart to see the numbers and the place on the map.</Body>
-      )}
+      <Body>Slide a finger along a chart to see the numbers and the place on the map.</Body>
       <AlongChart
         {...shared}
         title={`${label} along the way`}
         values={speeds}
         scale={speedScale(sport, speeds)}
-        // The lines are in km/h.
+        // The lines are in km/h. The unit is next to the title once a place is chosen.
         toScale={3.6}
-        nameLine={(kmh) => (kmh === 0 ? '' : paceAt(sport, kmh / 3.6))}
+        nameLine={(kmh) => (kmh === 0 ? '' : paceAt(sport, kmh / 3.6).split(' ')[0])}
         describe={(value) => paceAt(sport, value)}
       />
       {known.length > 1 && (
@@ -126,21 +115,24 @@ function AlongChart({ title, samples, values, scale, toScale, nameLine, describe
   const step = (by: number) =>
     onSelect(selected === null ? 0 : Math.min(samples.length - 1, Math.max(0, selected + by)));
   const value = selected === null ? null : values[selected];
+  const reading =
+    selected === null
+      ? null
+      : `${formatDistance(samples[selected].meters)}: ${value === null ? 'unknown' : describe(value)}`;
 
   return (
     <View>
-      <Text style={[type.small, { color: theme.muted }]}>{title}</Text>
+      {/* Always there, so that the chart does not move under the finger. */}
+      <View style={styles.title}>
+        <Text style={[type.small, { color: theme.muted }]}>{title}</Text>
+        <Text style={[type.strong, styles.reading, { color: theme.text }]}>{reading ?? ' '}</Text>
+      </View>
       <View style={styles.chart}>
         <View
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel={title}
-          accessibilityValue={{
-            text:
-              selected === null
-                ? 'Nothing chosen'
-                : `${formatDistance(samples[selected].meters)}: ${value === null ? 'unknown' : describe(value)}`,
-          }}
+          accessibilityValue={{ text: reading ?? 'Nothing chosen' }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={({ nativeEvent }) => step(nativeEvent.actionName === 'increment' ? 1 : -1)}
           style={styles.plot}
@@ -201,7 +193,7 @@ function AlongChart({ title, samples, values, scale, toScale, nameLine, describe
             <Text
               key={meters}
               numberOfLines={1}
-              style={[type.small, styles.distance, { color: theme.muted, left: Math.min(Math.max(0, x(meters) - 25), width - 50) }]}
+              style={[type.small, styles.distance, { color: theme.muted, left: Math.min(x(meters) - 25, width - 50) }, meters === 0 && styles.start]}
             >
               {`${meters / 1000} km`}
             </Text>
@@ -213,10 +205,13 @@ function AlongChart({ title, samples, values, scale, toScale, nameLine, describe
 
 const styles = StyleSheet.create({
   charts: { gap: space.medium },
+  title: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.small },
+  reading: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
   chart: { flexDirection: 'row', height: HEIGHT },
   plot: { flex: 1 },
   scale: { width: LABELS_WIDTH },
   scaleLabel: { position: 'absolute', right: 0, fontVariant: ['tabular-nums'] },
   distances: { height: 20 },
   distance: { position: 'absolute', width: 50, textAlign: 'center' },
+  start: { left: 0, textAlign: 'left' },
 });

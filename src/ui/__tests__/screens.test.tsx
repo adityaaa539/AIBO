@@ -540,14 +540,17 @@ describe('splits and charts', () => {
     expect(screen.queryByTestId('marker')).toBeNull();
     const step = (actionName: string) => fireEvent(chart, 'accessibilityAction', { nativeEvent: { actionName } });
     await step('increment');
-    expect(screen.getByLabelText('Distance there: 0.00 km')).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Pace there: 11:\d\d \/km$/)).toBeOnTheScreen();
-    expect(screen.getByLabelText('Height there: ±0 m')).toBeOnTheScreen();
+    expect(screen.getByText(/^0\.00 km: 11:\d\d \/km$/)).toBeOnTheScreen();
+    expect(screen.getByText('0.00 km: ±0 m')).toBeOnTheScreen();
     expect(screen.getByTestId('marker')).toBeOnTheScreen();
     for (let i = 0; i < 70; i++) await step('increment');
-    expect(screen.getByLabelText('Height there: +29 m')).toBeOnTheScreen();
+    expect(screen.getByText(/^1\.5\d km: \+29 m$/)).toBeOnTheScreen();
     await step('decrement');
-    expect(screen.getByLabelText(/^Distance there: 1\.5\d km$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^1\.5\d km: 11:\d\d \/km$/)).toBeOnTheScreen();
+    // A finger at three quarters of the chart.
+    await fireEvent(chart, 'layout', { nativeEvent: { layout: { width: 200 } } });
+    await fireEvent(chart, 'responderMove', { nativeEvent: { locationX: 150 } });
+    expect(screen.getByText(/^2\.3\d km: 11:\d\d \/km$/)).toBeOnTheScreen();
   });
 
   test('a ride shows speed, and unknown heights show no chart', async () => {
