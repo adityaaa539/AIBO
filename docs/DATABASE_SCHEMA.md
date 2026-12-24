@@ -1,6 +1,6 @@
 # Database design
 
-**The first table describes what exists. Everything after it is a proposal and has not been applied.** Each change
+**The first table and phase 1 describe what exists. Phases 2 and later are a proposal and have not been applied.** Each change
 becomes its own migration file with tests, which the owner runs in Supabase.
 
 ## Today
@@ -32,7 +32,7 @@ Table names stay. Renaming `walks` would bring risk and no benefit.
 
 ### Phase 1: profiles
 
-Written in `20261224000000_profiles.sql`. [PROJECT_STATUS.md](../PROJECT_STATUS.md) says whether it is online.
+Online since 2026-12-24 (`20261224000000_profiles.sql`).
 
 | Table | Added |
 | --- | --- |

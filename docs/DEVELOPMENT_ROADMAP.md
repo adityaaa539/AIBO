@@ -4,7 +4,7 @@ Replaces the order in [audit/UPGRADE_ROADMAP.md](audit/UPGRADE_ROADMAP.md). The 
 T numbers: [TECHNICAL_DEBT.md](audit/TECHNICAL_DEBT.md). Each phase ends with tests, updated documents, a new app version
 and the owner's approval.
 
-## Phase 1: Foundation (built)
+## Phase 1: Foundation (complete)
 
 | Part | State |
 | --- | --- |
@@ -14,7 +14,7 @@ and the owner's approval.
 | Shared twice (T1), altitude and speed lost (T4), blank screens (T6) | Fixed in 0.6.0 |
 | Automatic checks on GitHub (T11) | Done |
 | Email sign-up, password reset | **Left out for now.** Decided 2026-12-24: Google only |
-| Profile with user name and preferred sports, stricter database (T7, T10) | Done in 0.7.0, needs one SQL file run by the owner |
+| Profile with user name and preferred sports, stricter database (T7, T10) | Done in 0.7.0 |
 | Crash reports without locations | Open. Needs a service and the owner's approval, at the latest before phase 7 |
 
 ## Phase 2: Activity engine

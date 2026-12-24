@@ -13,7 +13,7 @@ Phases: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 | --- | --- | --- |
 | Google sign-in, sign out, delete account, display name, session handling | Works | – |
 | Email registration, sign-in, password reset | Left out for now, Google only (decided 2026-12-24) | Later |
-| Unique username, preferred activities | Works since 0.7.0, with its SQL file | – |
+| Unique username, preferred activities | Works since 0.7.0 | – |
 | Picture | Open | 3 |
 | Age and body measurements, optional and private | Open. Stay on the phone unless there is a reason to send them. | 5 |
 

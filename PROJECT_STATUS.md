@@ -1,8 +1,8 @@
 # Project status
 
 Last checked against the code: **2026-12-24**, version **0.7.0** (version code 9). Where AIBO is going:
-[PROJECT_VISION.md](docs/PROJECT_VISION.md). **0.7.0 needs the SQL file
-`20261224000000_profiles.sql`.** Until it has run, 0.7.0 cannot load accounts. 0.6.0 works before and after.
+[PROJECT_VISION.md](docs/PROJECT_VISION.md). The database online matches
+this version. 0.6.0 works with it too.
 
 Read this file before changing anything, and update it in the same commit as the change. How to build and
 run is in [README.md](README.md). Why things are the way they are is in [docs/](docs/).
@@ -125,23 +125,25 @@ Never edit a migration that has been released. Add a new one.
 | File | Online since | Change |
 | --- | --- | --- |
 | `20261223000000_social.sql` | 2026-12-23 | `profiles`, `invites`, `friendships`, `blocks`, `shared_walks`, `weekly_distances`, access rules, four functions |
-| `20261224000000_profiles.sql` | **Not yet, the owner runs it** | `profiles.username`, `profiles.sports`, `created_at` on `profiles`, `friendships` and `shared_walks`, checks of shared walks and weeks |
+| `20261224000000_profiles.sql` | 2026-12-24 | `profiles.username`, `profiles.sports`, `created_at` on `profiles`, `friendships` and `shared_walks`, checks of shared walks and weeks |
 
 The app cannot read `created_at` of walks and profiles: it would tell friends at what time of day someone shared.
 
-Checked from outside on 2026-12-23: without signing in, every table and function refuses access.
+Checked from outside on 2026-12-24: the new columns exist, and without signing in all six tables and the two functions
+tried (`create_invite`, `delete_account`) refuse access. The file runs completely or not at all, so its checks are there
+too, but they were only tested in the test database.
 
 ## Pending tasks
 
 **Development**
 
-1. Check from outside that the SQL file ran.
+1. Phase 2, after a short plan and the owner's approval.
 2. Read the dark map outdoors in sunlight. Parks stand out less than in the old light style.
 3. Fix what the outdoor tests and the test with two people show.
 
 **For the owner**
 
-1. Run `20261224000000_profiles.sql` in Supabase, then install 0.7.0.
+1. Install 0.7.0 and try **You → Edit profile**.
 2. Do the [outdoor tests](README.md#outdoor-tests) on the OnePlus 13s. Distances and the leaderboard depend on them.
 3. Try friends, sharing and the leaderboard with a second person.
 4. Keep the signing key (`aibo-signing-key.zip`) safe. It is needed for every update and is not in this repository.
@@ -149,8 +151,7 @@ Checked from outside on 2026-12-23: without signing in, every table and function
 
 ## Next development phase
 
-**Phase 1 of [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), "Foundation", is built** (0.6.0 and 0.7.0). It is
-complete once the SQL file has run. Email sign-up was left out: the owner chose Google only for now. Next is phase 2,
+**Phase 1 of [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), "Foundation", is complete** (0.6.0 and 0.7.0). Email sign-up was left out: the owner chose Google only for now. Next is phase 2,
 the activity engine, after the owner's approval.
 
 Planning: [requirements](docs/PRODUCT_REQUIREMENTS.md) · [architecture](docs/SYSTEM_ARCHITECTURE.md) ·
