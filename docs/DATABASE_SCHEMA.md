@@ -41,7 +41,7 @@ Online since 2026-12-24 (`20261224000000_profiles.sql`).
 
 ### Phase 2: sports
 
-`20261224120000_sports.sql`, to be run before installing 0.8.0.
+Online since 2026-12-24 (`20261224120000_sports.sql`).
 
 | Table | Added |
 | --- | --- |

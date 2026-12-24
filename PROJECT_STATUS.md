@@ -1,8 +1,8 @@
 # Project status
 
 Last checked against the code: **2026-12-24**, version **0.8.0** (version code 10). Where AIBO is going:
-[PROJECT_VISION.md](docs/PROJECT_VISION.md). **The database online still
-needs `20261224120000_sports.sql`.** Until then 0.8.0 can record, but not share or show shared activities. 0.7.0 works before and after it.
+[PROJECT_VISION.md](docs/PROJECT_VISION.md). The database online matches
+this version. 0.7.0 works with it too.
 
 Read this file before changing anything, and update it in the same commit as the change. How to build and
 run is in [README.md](README.md). Why things are the way they are is in [docs/](docs/).
@@ -137,11 +137,11 @@ Never edit a migration that has been released. Add a new one.
 | --- | --- | --- |
 | `20261223000000_social.sql` | 2026-12-23 | `profiles`, `invites`, `friendships`, `blocks`, `shared_walks`, `weekly_distances`, access rules, four functions |
 | `20261224000000_profiles.sql` | 2026-12-24 | `profiles.username`, `profiles.sports`, `created_at` on `profiles`, `friendships` and `shared_walks`, checks of shared walks and weeks |
-| `20261224120000_sports.sql` | **Not yet** | `shared_walks.sport`, `walk` for everything shared before |
+| `20261224120000_sports.sql` | 2026-12-24 | `shared_walks.sport`, `walk` for everything shared before |
 
 The app cannot read `created_at` of walks and profiles: it would tell friends at what time of day someone shared.
 
-Checked from outside on 2026-12-24: the new columns exist, and without signing in all six tables and the two functions
+Checked from outside on 2026-12-24: the new columns exist (also `sport`), and without signing in all six tables and the two functions
 tried (`create_invite`, `delete_account`) refuse access. The file runs completely or not at all, so its checks are there
 too, but they were only tested in the test database.
 
@@ -155,7 +155,7 @@ too, but they were only tested in the test database.
 
 **For the owner**
 
-1. Run `20261224120000_sports.sql` in Supabase, then install 0.8.0.
+1. Install 0.8.0.
 2. Do the [outdoor tests](README.md#outdoor-tests) on the OnePlus 13s, ideally one walk and one ride of known length.
 3. Try friends, sharing and the leaderboard with a second person.
 4. Keep the signing key (`aibo-signing-key.zip`) safe. It is needed for every update and is not in this repository.
