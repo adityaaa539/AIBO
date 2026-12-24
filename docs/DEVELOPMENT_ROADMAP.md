@@ -4,7 +4,7 @@ Replaces the order in [audit/UPGRADE_ROADMAP.md](audit/UPGRADE_ROADMAP.md). The 
 T numbers: [TECHNICAL_DEBT.md](audit/TECHNICAL_DEBT.md). Each phase ends with tests, updated documents, a new app version
 and the owner's approval.
 
-## Phase 1: Foundation (running)
+## Phase 1: Foundation (built)
 
 | Part | State |
 | --- | --- |
@@ -13,9 +13,9 @@ and the owner's approval.
 | Home and Progress with real data | Done in 0.6.0 |
 | Shared twice (T1), altitude and speed lost (T4), blank screens (T6) | Fixed in 0.6.0 |
 | Automatic checks on GitHub (T11) | Done |
-| Email sign-up, password reset | **Needs a decision**, see below |
-| Profile with user name and preferred sports, stricter database (T7, T10) | Next, needs one SQL file run by the owner |
-| Crash reports without locations | After approval of a service |
+| Email sign-up, password reset | **Left out for now.** Decided 2026-12-24: Google only |
+| Profile with user name and preferred sports, stricter database (T7, T10) | Done in 0.7.0, needs one SQL file run by the owner |
+| Crash reports without locations | Open. Needs a service and the owner's approval, at the latest before phase 7 |
 
 ## Phase 2: Activity engine
 
@@ -47,7 +47,7 @@ Security review, performance, Google Play release, paid plans if AIBO becomes co
 
 | # | Question | Needed for | Recommendation |
 | --- | --- | --- | --- |
-| 1 | Email sign-up now, or stay with Google for the moment? | Rest of phase 1 | **Google for now.** Supabase's own mail service sends [2 emails an hour](https://supabase.com/docs/guides/auth/rate-limits) and is meant for the project team. Real use needs a mail service and normally a domain of your own. |
+| 1 | Email sign-up? **Decided: Google only for now.** | Later | When it comes back: Supabase's own mail service sends [2 emails an hour](https://supabase.com/docs/guides/auth/rate-limits) and is meant for the project team. Real use needs a mail service and normally a domain of your own. |
 | 2 | Followers: must each one be accepted, or can anyone follow? | Phase 4 | Accept each one, public only if a person chooses it |
 | 3 | Personal project or commercial product? | Phase 7, subscription page | Decide before charging money. Vercel's free plan is for non-commercial use. |
 | 4 | Backup: only on the phone, or optional online? | Phase 3 | Optional and off by default |

@@ -32,10 +32,13 @@ Table names stay. Renaming `walks` would bring risk and no benefit.
 
 ### Phase 1: profiles
 
-| Table | Columns to add |
+Written in `20261224000000_profiles.sql`. [PROJECT_STATUS.md](../PROJECT_STATUS.md) says whether it is online.
+
+| Table | Added |
 | --- | --- |
 | `profiles` | `username` (unique, small letters, may be empty), `sports` (list), `created_at` |
-| `shared_walks`, `friendships`, `weekly_distances` | `created_at`, and checks against impossible values (T7, T10) |
+| `shared_walks`, `friendships` | `created_at`. For walks the app cannot read it, because it would show the time of day. |
+| `shared_walks`, `weekly_distances` | Checks against impossible values (T7) |
 
 ### Phase 3: activities and pictures
 
@@ -54,7 +57,8 @@ Table names stay. Renaming `walks` would bring risk and no benefit.
 | `notifications` | `id`, `recipient`, `kind`, `actor`, `activity`, `read_at`, `created_at` | by `recipient, created_at` |
 | `reports` | `id`, `reporter`, `activity` or `comment`, `reason`, `created_at` | only the owner of AIBO reads it |
 
-The feed reads activities of accepted follows by `(created_at, id)`, 20 at a time, starting after the last one seen.
+The feed reads activities of accepted follows by `(walked_on, id)`, 20 at a time, starting after the last one seen. Not by
+`created_at`: that would give away the time of day, and it is empty for older rows.
 Page numbers would skip or repeat entries when something new arrives.
 
 ### Phase 5: goals and challenges

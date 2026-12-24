@@ -123,8 +123,8 @@ the key. Then put the address in `src/suggest/config.ts`.
 
 ## Database
 
-The `supabase` folder holds the tables and access rules for friends and sharing. The SQL file was run
-by hand in the project's SQL Editor. Later changes need a new file, run the same way. The tests run the
+The `supabase` folder holds the tables and access rules for friends and sharing. The SQL files are run
+by hand in the project's SQL Editor, in the order of their names, each one once. Later changes need a new file. The tests run the
 real rules in a Postgres inside Node, as a friend, a stranger, a former friend, a blocked person and
 someone who is not signed in.
 

@@ -3,6 +3,9 @@
 **Update 2026-12-24, version 0.6.0:** T1, T4 and T6 are fixed. T11 is partly solved (automatic checks, but no crash
 reports or automatic builds). T18 is solved.
 
+**Version 0.7.0** with its SQL file: T7 is fixed. T10 is solved for profiles, friendships and shared walks. T17 is partly
+solved: names can no longer be read through blocking, tokens are still stored without extra encryption.
+
 Sorted by importance. **Confirmed** means reproduced by running it, **simulated** means artificial data, **read**
 means seen in the code. Effort: S small, M medium, L large.
 

@@ -1,7 +1,8 @@
 # Project status
 
-Last checked against the code: **2026-12-24**, version **0.6.0** (version code 8). Where AIBO is going:
-[PROJECT_VISION.md](docs/PROJECT_VISION.md). There was no APK of 0.5.1; its fixes are in 0.6.0.
+Last checked against the code: **2026-12-24**, version **0.7.0** (version code 9). Where AIBO is going:
+[PROJECT_VISION.md](docs/PROJECT_VISION.md). **0.7.0 needs the SQL file
+`20261224000000_profiles.sql`.** Until it has run, 0.7.0 cannot load accounts. 0.6.0 works before and after.
 
 Read this file before changing anything, and update it in the same commit as the change. How to build and
 run is in [README.md](README.md). Why things are the way they are is in [docs/](docs/).
@@ -23,9 +24,9 @@ GitHub runs the same checks after every push (`.github/workflows/checks.yml`).
 
 | Checks | Command | Last result |
 | --- | --- | --- |
-| App | `npm test`, `npm run typecheck`, `npm run lint` | 261 tests pass, no errors |
+| App | `npm test`, `npm run typecheck`, `npm run lint` | 280 tests pass, no errors |
 | Loop server | in `server`: `npm test`, `npm run typecheck` | 37 tests pass, no errors |
-| Database rules | in `supabase`: `npm test`, `npm run typecheck` | 26 tests pass, no errors |
+| Database rules | in `supabase`: `npm test`, `npm run typecheck` | 46 tests pass, no errors |
 
 ## Completed features
 
@@ -45,6 +46,7 @@ GitHub runs the same checks after every push (`.github/workflows/checks.yml`).
 | Loop suggestions for morning and evening | `src/suggest`, `server` | Screens looked fine in 0.2.0. No loop walked yet. |
 | Google sign-in | `modules/google-sign-in`, `src/social` | **Works** (0.4.0) |
 | Display name, sign out, delete account | `src/social/account.ts` | No report yet |
+| Profile: username and preferred sports, seen by friends | `src/app/profile.tsx` | New in 0.7.0 |
 | Friends: invite codes, remove, block, unblock | `src/ui/FriendsHome.tsx` | Not yet with two people |
 | Share a walk with preview, start and end hidden, stop sharing | `src/domain/share.ts`, `src/app/share`, `src/app/shared` | Not yet with two people |
 | Weekly leaderboard, only for those who join | `src/ui/Leaderboard.tsx`, `src/social/week.ts` | Not yet with two people |
@@ -65,13 +67,13 @@ Found in the audit of 2026-12-24, **not fixed yet**. All details: [TECHNICAL_DEB
 | ID | Bug | Evidence |
 | --- | --- | --- |
 | T2 | No warning when GPS is lost or location is switched off during a walk | Seen in the code |
-| T7 | The database accepts impossible shared walks from a modified app | Reproduced |
 | T12 | A shared walk older than the latest 50 cannot be stopped alone if it was deleted "here only" | Seen in the code |
 
 Limits that are not bugs are listed in the README under "Known limits".
 
 | Fixed in | Bug | Cause | Fix |
 | --- | --- | --- | --- |
+| 0.7.0 with its SQL file | A modified app could share impossible walks, fill the database, or read a name by blocking a known id (T7, part of T17) | Few checks in the database | Checks for date, speed, route and week, about 10 MB of routes for each person, blocking only for friends |
 | 0.6.0 | A walk could be shared twice, and "Stop sharing" then left a copy that friends still saw (T1) | A new server id for every try, and "could not check" looked like "not shared" | One fixed id for each walk. If it cannot be checked, the page says so and offers no sharing. Extra copies from before must be removed once on the Friends tab. |
 | 0.6.0 | Lists and the walk page stayed blank if loading failed (T6) | The error was only logged | A message with "Try again" |
 | 0.5.1 | "Delete all walks" could leave shared walks visible to friends without saying so | Settings treated "still checking the sign-in" like "signed out" | It finishes the check first. If that fails, it asks before deleting only on the phone. Someone signed out is told to sign in first. |
@@ -123,6 +125,9 @@ Never edit a migration that has been released. Add a new one.
 | File | Online since | Change |
 | --- | --- | --- |
 | `20261223000000_social.sql` | 2026-12-23 | `profiles`, `invites`, `friendships`, `blocks`, `shared_walks`, `weekly_distances`, access rules, four functions |
+| `20261224000000_profiles.sql` | **Not yet, the owner runs it** | `profiles.username`, `profiles.sports`, `created_at` on `profiles`, `friendships` and `shared_walks`, checks of shared walks and weeks |
+
+The app cannot read `created_at` of walks and profiles: it would tell friends at what time of day someone shared.
 
 Checked from outside on 2026-12-23: without signing in, every table and function refuses access.
 
@@ -130,21 +135,23 @@ Checked from outside on 2026-12-23: without signing in, every table and function
 
 **Development**
 
-1. Rest of phase 1: profile with user name and sports, stricter database checks. Email sign-up depends on the owner.
+1. Check from outside that the SQL file ran.
 2. Read the dark map outdoors in sunlight. Parks stand out less than in the old light style.
 3. Fix what the outdoor tests and the test with two people show.
 
 **For the owner**
 
-1. Do the [outdoor tests](README.md#outdoor-tests) on the OnePlus 13s. Distances and the leaderboard depend on them.
-2. Try friends, sharing and the leaderboard with a second person.
-3. Keep the signing key (`aibo-signing-key.zip`) safe. It is needed for every update and is not in this repository.
-4. If Friends stops loading after a quiet week, start the paused project again in the Supabase dashboard.
+1. Run `20261224000000_profiles.sql` in Supabase, then install 0.7.0.
+2. Do the [outdoor tests](README.md#outdoor-tests) on the OnePlus 13s. Distances and the leaderboard depend on them.
+3. Try friends, sharing and the leaderboard with a second person.
+4. Keep the signing key (`aibo-signing-key.zip`) safe. It is needed for every update and is not in this repository.
+5. If Friends stops loading after a quiet week, start the paused project again in the Supabase dashboard.
 
 ## Next development phase
 
-**Phase 1 of [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), "Foundation", is running.** Its first part is
-version 0.6.0. The roadmap also lists the decisions that are open.
+**Phase 1 of [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), "Foundation", is built** (0.6.0 and 0.7.0). It is
+complete once the SQL file has run. Email sign-up was left out: the owner chose Google only for now. Next is phase 2,
+the activity engine, after the owner's approval.
 
 Planning: [requirements](docs/PRODUCT_REQUIREMENTS.md) · [architecture](docs/SYSTEM_ARCHITECTURE.md) ·
 [database](docs/DATABASE_SCHEMA.md) · [API](docs/API_SPECIFICATION.md) ·

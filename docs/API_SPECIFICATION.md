@@ -26,7 +26,7 @@ rules in the database decide. The app reaches it only through the interfaces in 
 
 | In the prompt | In AIBO | Phase |
 | --- | --- | --- |
-| `POST /auth/register`, password reset | Supabase Auth with email | 1 |
+| `POST /auth/register`, password reset | Supabase Auth with email | Later |
 | `PATCH /activities/:id` | `shared_walks`: name, notes, visibility | 3 |
 | `GET /users/:id`, search | function `find_people`: name or user name, never the email address | 4 |
 | `POST /users/:id/follow` | `follows`, with function `answer_follow` | 4 |
