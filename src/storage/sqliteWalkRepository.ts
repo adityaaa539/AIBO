@@ -25,7 +25,7 @@ interface SegmentRow {
 }
 
 /** SQLite limits how many values one statement may carry. */
-const POINTS_PER_INSERT = 150;
+const POINTS_PER_INSERT = 100;
 
 export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepository> {
   // secure_delete overwrites deleted locations instead of only unlinking them.
@@ -136,14 +136,24 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
           if (owner) {
             // Phones may report fractions of a millisecond.
             const time = Math.round(point.time);
-            rows.push([owner.id, time, point.latitude, point.longitude, point.accuracy]);
+            rows.push([
+              owner.id,
+              time,
+              point.latitude,
+              point.longitude,
+              point.accuracy,
+              point.altitude ?? null,
+              point.altitudeAccuracy ?? null,
+              point.speed ?? null,
+            ]);
           }
         }
         for (let i = 0; i < rows.length; i += POINTS_PER_INSERT) {
           const batch = rows.slice(i, i + POINTS_PER_INSERT);
           await db.runAsync(
-            `INSERT OR IGNORE INTO points (segment_id, time, latitude, longitude, accuracy)
-             VALUES ${batch.map(() => '(?, ?, ?, ?, ?)').join(', ')}`,
+            `INSERT OR IGNORE INTO points 
+               (segment_id, time, latitude, longitude, accuracy, altitude, altitude_accuracy, speed)
+             VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
             batch.flat(),
           );
         }
@@ -204,15 +214,18 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
       );
     },
 
-    newShareId: async (walkId) => {
-      const row = await db.getFirstAsync<{ hex: string }>(
-        'SELECT lower(hex(randomblob(16))) AS hex',
-        [],
-      );
-      const id = row!.hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
-      await write(() => db.runAsync('UPDATE walks SET share_id = ? WHERE id = ?', [id, walkId]));
-      return id;
-    },
+    getShareId: (walkId) =>
+      write(async () => {
+        const row = await db.getFirstAsync<{ share_id: string | null; hex: string }>(
+          'SELECT share_id, lower(hex(randomblob(16))) AS hex FROM walks WHERE id = ?',
+          [walkId],
+        );
+        if (!row) throw new Error('This walk no longer exists.');
+        if (row.share_id) return row.share_id;
+        const id = row.hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+        await db.runAsync('UPDATE walks SET share_id = ? WHERE id = ?', [id, walkId]);
+        return id;
+      }),
 
     listHiddenPlaces: async () => {
       const rows = await db.getAllAsync<{

@@ -8,15 +8,17 @@ export default function RootLayout() {
   const theme = useTheme();
   return (
     <ServicesProvider>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: theme.background },
           headerTintColor: theme.text,
+          headerShadowVisible: false,
           contentStyle: { backgroundColor: theme.background },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="walk/[id]" options={{ title: 'Walk' }} />
         <Stack.Screen name="share/[id]" options={{ title: 'Preview' }} />
         <Stack.Screen name="shared/[id]" options={{ title: 'Shared walk' }} />

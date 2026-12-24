@@ -1,10 +1,10 @@
 import { Link } from 'expo-router';
-import { Pressable, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatDistance, formatDuration } from '@/domain/metrics';
 import type { SharedWalkSummary } from '@/social/types';
 
-import { Card } from './components';
+import { Avatar, Card, Heading } from './components';
 import { formatDay } from './dates';
 import { useTheme } from './theme';
 
@@ -14,10 +14,21 @@ export function SharedWalkItem({ walk, by }: { walk: SharedWalkSummary; by: stri
   return (
     <Link href={{ pathname: '/shared/[id]', params: { id: walk.id, by } }} asChild>
       <Pressable accessibilityRole="button">
-        <Card title={numbers}>
-          <Text style={{ color: theme.muted }}>{`${by} · ${formatDay(walk.walkedOn)}`}</Text>
+        <Card>
+          <View style={styles.item}>
+            <Avatar name={by} />
+            <View style={styles.words}>
+              <Heading>{numbers}</Heading>
+              <Text style={{ color: theme.muted }}>{`${by} · ${formatDay(walk.walkedOn)}`}</Text>
+            </View>
+          </View>
         </Card>
       </Pressable>
     </Link>
   );
 }
+
+const styles = StyleSheet.create({
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  words: { flex: 1, gap: 2 },
+});

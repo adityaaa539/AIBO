@@ -42,6 +42,22 @@ export function useNow(ticking: boolean): number {
   return now;
 }
 
+/** Like useOnShow, for loading what the screen shows. Says when that failed and can try again. */
+export function useLoadOnShow(load: () => Promise<void>) {
+  const [failed, setFailed] = useState(false);
+  const run = async () => {
+    try {
+      await load();
+      setFailed(false);
+    } catch (error) {
+      console.warn('Loading failed', error);
+      setFailed(true);
+    }
+  };
+  useOnShow(run);
+  return { failed, retry: () => void run() };
+}
+
 /** Runs when the screen is shown and when the app returns to it, e.g. from Settings. */
 export function useOnShow(action: () => Promise<void>) {
   const latest = useRef(action);

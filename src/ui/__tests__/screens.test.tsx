@@ -5,10 +5,11 @@ import { Alert, Share } from 'react-native';
 import RootLayout from '@/app/_layout';
 import TabsLayout from '@/app/(tabs)/_layout';
 import FriendsScreen from '@/app/(tabs)/friends';
-import HistoryScreen from '@/app/(tabs)/history';
-import RecordScreen from '@/app/(tabs)/index';
-import SettingsScreen from '@/app/(tabs)/settings';
-import SuggestScreen from '@/app/(tabs)/suggest';
+import HomeScreen from '@/app/(tabs)/index';
+import MapsScreen from '@/app/(tabs)/maps';
+import RecordScreen from '@/app/(tabs)/record';
+import YouScreen from '@/app/(tabs)/you';
+import SettingsScreen from '@/app/settings';
 import ShareScreen from '@/app/share/[id]';
 import SharedWalkScreen from '@/app/shared/[id]';
 import WalkScreen from '@/app/walk/[id]';
@@ -45,11 +46,12 @@ jest.mock('@maplibre/maplibre-react-native', () => {
 const routes = {
   _layout: RootLayout,
   '(tabs)/_layout': TabsLayout,
-  '(tabs)/index': RecordScreen,
+  '(tabs)/index': HomeScreen,
   '(tabs)/friends': FriendsScreen,
-  '(tabs)/history': HistoryScreen,
-  '(tabs)/settings': SettingsScreen,
-  '(tabs)/suggest': SuggestScreen,
+  '(tabs)/maps': MapsScreen,
+  '(tabs)/record': RecordScreen,
+  '(tabs)/you': YouScreen,
+  settings: SettingsScreen,
   'walk/[id]': WalkScreen,
   'share/[id]': ShareScreen,
   'shared/[id]': SharedWalkScreen,
@@ -93,7 +95,7 @@ const suggest = jest.fn<Promise<SuggestResult>, [SuggestRequest]>();
 const find = jest.fn<ReturnType<Services['placeFinder']['find']>, []>();
 let clock: number;
 const user = userEvent.setup();
-const open = (initialUrl = '/') => renderRouter(routes, { initialUrl });
+const open = (initialUrl = '/record') => renderRouter(routes, { initialUrl });
 const press = async (name: string) => user.press(await screen.findByRole('button', { name }));
 const confirmAlert = async (choice = 'Delete') => {
   const buttons = jest.mocked(Alert.alert).mock.lastCall?.[2];
@@ -189,6 +191,15 @@ const saveWalk = async () => {
   return id;
 };
 
+/** 3 km north in 36 minutes. */
+const saveLongWalk = async (start = Date.now()) => {
+  const id = await mockServices.repository.start(start);
+  const points = Array.from({ length: 215 }, (_, i) => ({ ...at(0, i * 14), time: start + i * 10_000 }));
+  await mockServices.repository.addPoints(id, points);
+  await mockServices.repository.finish(id, start + 214 * 10_000);
+  return id;
+};
+
 test('records a walk and shows it with route, distance, time, pace and steps', async () => {
   Object.assign(phone, { steps: 130, sources: ['android'] });
   await open();
@@ -269,11 +280,29 @@ test('missing steps are explained and never shown as a number', async () => {
 
 test('a walk can be opened from history and deleted', async () => {
   await saveWalk();
-  await open('/history');
+  await open('/you');
+  await press('Activities');
   await user.press(await screen.findByText('0.10 km'));
   await press('Delete walk');
   await confirmAlert();
   expect(await screen.findByText(/No walks yet/)).toBeOnTheScreen();
+});
+
+test.each([
+  ['the progress', '/you', 'listFinished', '0.00 km'],
+  ['the home screen', '/', 'listFinished', '0.10 km'],
+  ['a walk', '/walk/1', 'get', '0.10 km'],
+] as const)('says when %s could not be loaded, and can try again', async (_, path, method, distance) => {
+  await saveWalk();
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const broken = jest.spyOn(mockServices.repository, method).mockRejectedValue(new Error('disk'));
+  await open(path);
+  expect(await screen.findByText(/could not be loaded/)).toBeOnTheScreen();
+  expect(screen.queryByText(/No walks yet|no longer exists/)).toBeNull();
+  broken.mockRestore();
+  await press('Try again');
+  expect((await screen.findAllByText(distance)).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/could not be loaded/)).toBeNull();
 });
 
 test('settings connects steps and deletes everything', async () => {
@@ -296,16 +325,84 @@ test('shows a readable message when storage cannot be opened', async () => {
   expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
 });
 
-describe('suggest', () => {
+describe('home', () => {
+  test('starts with an invitation when there are no walks', async () => {
+    await open('/');
+    expect(await screen.findByLabelText('AIBO')).toBeOnTheScreen();
+    await press('Record your first walk');
+    expect(screen).toHavePathname('/record');
+  });
+
+  test('sums up this week and shows recent walks with their route', async () => {
+    const id = await saveLongWalk();
+    await saveWalk(); // In 1970, so not this week.
+    await open('/');
+    expect(await screen.findByLabelText('This week: 3.00 km, 35:40, 1 walk')).toBeOnTheScreen();
+    expect(await screen.findAllByLabelText('Route')).toHaveLength(2);
+    await user.press(screen.getAllByText('3.00 km').at(-1)!);
+    expect(screen).toHavePathname(`/walk/${id}`);
+  });
+
+  test('leads back to a walk that is being recorded', async () => {
+    await mockServices.session.start();
+    await open('/');
+    expect(await screen.findByText('Recording a walk')).toBeOnTheScreen();
+    await press('Open recording');
+    expect(await screen.findByRole('button', { name: 'Pause' })).toBeOnTheScreen();
+  });
+
+  test('says when a walk was interrupted', async () => {
+    const id = await mockServices.repository.start(0);
+    await mockServices.repository.addPoints(id, walkPoints());
+    clock = 3 * 3_600_000;
+    await open('/');
+    expect(await screen.findByText('Your walk was interrupted')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Open recording' })).toBeOnTheScreen();
+  });
+});
+
+describe('you', () => {
+  test('shows the last 12 weeks, and the numbers of a chosen week', async () => {
+    await saveLongWalk();
+    await saveLongWalk(Date.now() - 7 * 24 * 3_600_000);
+    await saveLongWalk(Date.now() - 7 * 24 * 3_600_000);
+    await open('/you');
+    expect(await screen.findByText('This week')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Distance: 3.00 km')).toBeOnTheScreen();
+    const weeks = screen.getAllByRole('button', { name: /^Week of/ });
+    expect(weeks).toHaveLength(12);
+    await user.press(weeks[10]);
+    expect(screen.getByLabelText('Distance: 5.99 km')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Walks: 2')).toBeOnTheScreen();
+    expect(screen.queryByText('This week')).toBeNull();
+  });
+
+  test('opens the settings', async () => {
+    await open('/you');
+    await press('Settings');
+    expect(screen).toHavePathname('/settings');
+    expect(await screen.findByText('Privacy')).toBeOnTheScreen();
+  });
+});
+
+describe('maps', () => {
   test('says what is sent before anything is sent', async () => {
-    await open('/suggest');
+    await open('/maps');
+    expect(await screen.findByTestId('map')).toBeOnTheScreen();
     expect(await screen.findByText(/rounded to about 100 m/)).toBeOnTheScreen();
     expect(find).not.toHaveBeenCalled();
     expect(suggest).not.toHaveBeenCalled();
   });
 
+  test('shows no map of the area before location is allowed', async () => {
+    phone.problem = 'denied';
+    await open('/maps');
+    await screen.findByRole('button', { name: 'Find loops' });
+    expect(screen.queryByTestId('map')).toBeNull();
+  });
+
   test('finds loops for the chosen distance and time', async () => {
-    await open('/suggest');
+    await open('/maps');
     await press('Longer');
     await press('Evening');
     await press('Find loops');
@@ -317,7 +414,7 @@ describe('suggest', () => {
   });
 
   test('switching the time updates the loops without looking for the place again', async () => {
-    await open('/suggest');
+    await open('/maps');
     await press('Evening');
     await press('Find loops');
     await screen.findByText('Best evening loop');
@@ -335,25 +432,25 @@ describe('suggest', () => {
     ['unavailable', /not available/],
   ] as const)('explains %s', async (problem, words) => {
     suggest.mockResolvedValue({ kind: 'problem', problem });
-    await open('/suggest');
+    await open('/maps');
     await press('Find loops');
     expect(await screen.findByText(words)).toBeOnTheScreen();
   });
 
   test('explains missing location access', async () => {
     find.mockResolvedValue({ problem: 'denied' });
-    await open('/suggest');
+    await open('/maps');
     await press('Find loops');
     expect(Alert.alert).toHaveBeenCalledWith('Location is not allowed', expect.any(String), expect.any(Array));
     expect(suggest).not.toHaveBeenCalled();
   });
 
   test('a chosen loop is shown while recording and can be removed', async () => {
-    await open('/suggest');
+    await open('/maps');
     await press('Find loops');
     await user.press(await screen.findByText('Second loop'));
     await press('Walk this loop');
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/record');
     expect(mockServices.chosenLoop.get()?.distanceMeters).toBe(2800);
     expect(await screen.findByText(/Following a 2.80 km loop/)).toBeOnTheScreen();
     await press('Remove loop');
@@ -502,14 +599,6 @@ describe('friends', () => {
   });
 });
 
-/** 3 km north in 36 minutes. */
-const saveLongWalk = async (start = Date.now()) => {
-  const id = await mockServices.repository.start(start);
-  const points = Array.from({ length: 215 }, (_, i) => ({ ...at(0, i * 14), time: start + i * 10_000 }));
-  await mockServices.repository.addPoints(id, points);
-  await mockServices.repository.finish(id, start + 214 * 10_000);
-  return id;
-};
 const bensWalk: SharedWalk = {
   id: 'bens-walk',
   ownerId: 'ben',
@@ -566,6 +655,20 @@ describe('sharing', () => {
     expect(await mockServices.repository.listHiddenPlaces()).toHaveLength(2);
   });
 
+  test('without a connection it does not offer sharing a walk that may be shared already', async () => {
+    const id = await saveLongWalk();
+    await open(`/share/${id}`);
+    await press('Share');
+    online.reachable = false;
+    await open(`/walk/${id}`);
+    expect(await screen.findByText(/may still see this walk/)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Share with friends' })).toBeNull();
+    online.reachable = true;
+    await press('Check again');
+    await press('Stop sharing');
+    expect(online.walks).toEqual([]);
+  });
+
   test('asks to sign in first', async () => {
     online.userId = null;
     await open(`/share/${await saveLongWalk()}`);
@@ -575,7 +678,7 @@ describe('sharing', () => {
 
   test('deleting a shared walk also removes it for friends', async () => {
     const id = await saveLongWalk();
-    await mockServices.sharing.shareWalk('me', await mockServices.repository.newShareId(id), bensWalk);
+    await mockServices.sharing.shareWalk('me', await mockServices.repository.getShareId(id), bensWalk);
     await open(`/walk/${id}`);
     await screen.findByRole('button', { name: 'Stop sharing' });
     online.reachable = false;
@@ -592,7 +695,7 @@ describe('sharing', () => {
 
   test('without a connection a shared walk can be deleted on the phone only', async () => {
     const id = await saveLongWalk();
-    await mockServices.repository.newShareId(id);
+    await mockServices.repository.getShareId(id);
     online.reachable = false;
     await open(`/walk/${id}`);
     await press('Delete walk');

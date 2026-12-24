@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { at } from '@/domain/__tests__/helpers';
 
+import { migrate, MIGRATIONS } from '../migrations';
 import { openWalkRepository } from '../sqliteWalkRepository';
 import { openTestDatabase } from './testDatabase';
 
@@ -34,6 +35,33 @@ test('keeps a walk with its pause and raw points', async () => {
       { startedAt: 0, endedAt: 10_000, points: [at(1, 0), at(4, 4)] },
       { startedAt: 60_000, endedAt: 70_000, points: [at(61, 50, 3, null)] },
     ],
+  });
+});
+
+test('keeps altitude and speed for later, and unknown ones as unknown', async () => {
+  const { db, repo } = await setup();
+  const id = await repo.start(0);
+  await repo.addPoints(id, [{ ...at(1, 0), altitude: 216.5, altitudeAccuracy: 3, speed: 1.4 }, at(4, 4)]);
+  expect(
+    await db.getAllAsync('SELECT altitude, altitude_accuracy, speed FROM points ORDER BY time', []),
+  ).toEqual([
+    { altitude: 216.5, altitude_accuracy: 3, speed: 1.4 },
+    { altitude: null, altitude_accuracy: null, speed: null },
+  ]);
+});
+
+test('a phone with walks from version 0.5 keeps them', async () => {
+  const db = openTestDatabase();
+  await migrate(db, MIGRATIONS.slice(0, 2));
+  await db.execAsync(`
+    INSERT INTO walks (id, status, started_at, ended_at, share_id) VALUES (1, 'finished', 0, 9000, 'shared');
+    INSERT INTO segments (id, walk_id, started_at, ended_at) VALUES (1, 1, 0, 9000);
+    INSERT INTO points VALUES (1, 1000, 52, 13, 5);
+  `);
+  const repo = await openWalkRepository(db);
+  expect(await repo.get(1)).toMatchObject({
+    shareId: 'shared',
+    segments: [{ points: [{ time: 1000, latitude: 52, longitude: 13, accuracy: 5 }] }],
   });
 });
 
@@ -178,15 +206,15 @@ describe('sharing', () => {
   const home = { latitude: 1.2, longitude: 3.4 };
   const hidden = { place: home, center: { latitude: 1.2001, longitude: 3.4001 } };
 
-  test('gives a walk a new random id each time it is shared', async () => {
+  test('gives a walk one random id and keeps it, so sharing again cannot make a second copy', async () => {
     const { repo } = await setup();
     const id = await repo.start(0);
-    const first = await repo.newShareId(id);
-    expect(first).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
-    expect((await repo.get(id))?.shareId).toBe(first);
-    const second = await repo.newShareId(id);
-    expect(second).not.toBe(first);
-    expect((await repo.get(id))?.shareId).toBe(second);
+    const shareId = await repo.getShareId(id);
+    expect(shareId).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    expect((await repo.get(id))?.shareId).toBe(shareId);
+    expect(await repo.getShareId(id)).toBe(shareId);
+    await repo.finish(id, 1);
+    expect(await repo.getShareId(await repo.start(5))).not.toBe(shareId);
   });
 
   test('remembers hidden places, and forgets them with all walks', async () => {

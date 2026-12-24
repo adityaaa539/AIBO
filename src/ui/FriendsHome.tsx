@@ -5,7 +5,7 @@ import { attempt } from '@/social/attempt';
 import type { Person, SharedWalkSummary, SocialProblem, WeekEntry } from '@/social/types';
 import { weekDistance } from '@/social/week';
 
-import { Body, Button, Card, Field, Row } from './components';
+import { Body, Button, Card, Field, Heading, Row } from './components';
 import { useOnShow } from './hooks';
 import { Leaderboard } from './Leaderboard';
 import { ACCOUNT_PROBLEMS } from './messages';
@@ -107,9 +107,10 @@ export function FriendsHome({ userId }: { userId: string }) {
 
       {social?.walks.length === 0 && (
         <Card title="Shared walks">
-          <Body>Nothing shared yet. Open a walk in History to share it.</Body>
+          <Body>Nothing shared yet. Open one of your walks to share it.</Body>
         </Card>
       )}
+      {social && social.walks.length > 0 && <Heading>Shared walks</Heading>}
       {social?.walks.map((walk) => (
         <SharedWalkItem key={walk.id} walk={walk} by={nameOf(walk.ownerId)} />
       ))}

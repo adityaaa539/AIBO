@@ -63,6 +63,9 @@ export function handleRecordedPoints(receive: (points: GeoPoint[]) => Promise<vo
         latitude: coords.latitude,
         longitude: coords.longitude,
         accuracy: coords.accuracy,
+        altitude: coords.altitude,
+        altitudeAccuracy: coords.altitudeAccuracy,
+        speed: coords.speed,
       })),
     );
   });

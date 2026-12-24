@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import type { Place } from '@/domain/types';
+import { colors } from '@/ui/theme';
 
 import { LOOP_ATTRIBUTION, MAP_ATTRIBUTION, MAP_ATTRIBUTION_URL, MAP_STYLE_URL } from './config';
 import { boundsOf, toRouteShape } from './routeShape';
@@ -13,13 +14,13 @@ interface Props {
   loops?: Place[][];
   /** Keep the user in the middle, or show the whole route. Following needs location access. */
   view: 'follow-user' | 'whole-route';
+  /** Height at the bottom that a sheet covers. */
+  bottomInset?: number;
 }
 
-const ROUTE_COLOR = '#E4572E';
-const LOOP_COLOR = '#2F6FDE';
 const NO_LOOPS: Place[][] = [];
 
-export function MapView({ lines, loops = NO_LOOPS, view }: Props) {
+export function MapView({ lines, loops = NO_LOOPS, view, bottomInset = 0 }: Props) {
   const [failed, setFailed] = useState(false);
   const shape = useMemo(() => toRouteShape(lines), [lines]);
   const loopShape = useMemo(() => toRouteShape(loops), [loops]);
@@ -43,7 +44,7 @@ export function MapView({ lines, loops = NO_LOOPS, view }: Props) {
             <Camera
               initialViewState={{
                 bounds,
-                padding: { top: 40, right: 40, bottom: 40, left: 40 },
+                padding: { top: 40, right: 40, bottom: 40 + bottomInset, left: 40 },
               }}
               maxZoom={18}
             />
@@ -55,7 +56,7 @@ export function MapView({ lines, loops = NO_LOOPS, view }: Props) {
               id="loop-lines"
               type="line"
               layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{ 'line-color': LOOP_COLOR, 'line-width': 5, 'line-opacity': 0.45 }}
+              paint={{ 'line-color': colors.loop, 'line-width': 5, 'line-opacity': 0.7 }}
             />
           </GeoJSONSource>
         )}
@@ -65,7 +66,7 @@ export function MapView({ lines, loops = NO_LOOPS, view }: Props) {
               id="route-line"
               type="line"
               layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{ 'line-color': ROUTE_COLOR, 'line-width': 5 }}
+              paint={{ 'line-color': colors.primary, 'line-width': 5 }}
             />
           </GeoJSONSource>
         )}
@@ -76,7 +77,7 @@ export function MapView({ lines, loops = NO_LOOPS, view }: Props) {
       )}
       <Text
         accessibilityRole="link"
-        style={styles.attribution}
+        style={[styles.attribution, { bottom: bottomInset }]}
         onPress={() => void Linking.openURL(MAP_ATTRIBUTION_URL)}
       >
         {loops.length > 0 ? `${LOOP_ATTRIBUTION} | ${MAP_ATTRIBUTION}` : MAP_ATTRIBUTION}
@@ -90,12 +91,11 @@ const styles = StyleSheet.create({
   attribution: {
     position: 'absolute',
     right: 0,
-    bottom: 0,
     paddingHorizontal: 6,
     paddingVertical: 2,
     fontSize: 11,
-    color: '#333',
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    color: '#fff',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
   failed: {
     position: 'absolute',

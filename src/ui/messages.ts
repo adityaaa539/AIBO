@@ -124,7 +124,7 @@ export function describeLiveSteps(state: StepMeterState): MeterReading {
 }
 
 export const STEP_ACCESS_NOTES = {
-  'not-granted': 'Steps are off. Connect Health Connect in Settings to see them.',
+  'not-granted': 'Steps are off. Connect Health Connect in Settings, on the You tab, to see them.',
   'not-installed': 'Health Connect is not available on this phone, so steps cannot be shown.',
   'update-needed': 'Health Connect must be installed or updated from the Play Store to show steps.',
 };

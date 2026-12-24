@@ -49,6 +49,12 @@ export const MIGRATIONS: Migration[] = [
     center_longitude REAL NOT NULL
   );
   `,
+  // Not shown yet. Recorded so that elevation and speed can be worked out for these walks later.
+  `
+  ALTER TABLE points ADD COLUMN altitude REAL;
+  ALTER TABLE points ADD COLUMN altitude_accuracy REAL;
+  ALTER TABLE points ADD COLUMN speed REAL;
+  `,
 ];
 
 export async function inTransaction<T>(db: SqlDatabase, work: () => Promise<T>): Promise<T> {

@@ -9,22 +9,24 @@ import type { StepResult } from '@/steps/types';
 import { loadWalkSteps } from '@/steps/walkSteps';
 import type { Walk } from '@/storage/types';
 import { attempt } from '@/social/attempt';
-import { Body, Button, Row, Stat } from '@/ui/components';
-import { formatWhen } from '@/ui/dates';
+import { Body, Button, LoadProblem, Row, Stat } from '@/ui/components';
+import { formatWhen, nameByTime } from '@/ui/dates';
 import { deleteWithShared } from '@/ui/deleteShared';
-import { useOnShow } from '@/ui/hooks';
+import { useLoadOnShow } from '@/ui/hooks';
 import { ACCOUNT_PROBLEMS, confirmDelete, describeSteps } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
+import { radius, space, useTheme } from '@/ui/theme';
 
 export default function WalkScreen() {
+  const theme = useTheme();
   const { repository, steps: source, account, sharing } = useServices();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const [walk, setWalk] = useState<Walk | null>(null);
   const [missing, setMissing] = useState(false);
   const [steps, setSteps] = useState<StepResult | null>(null);
-  const [isShared, setIsShared] = useState(false);
+  const [shared, setShared] = useState<'checking' | 'no' | 'yes' | 'unknown'>('checking');
 
-  useOnShow(async () => {
+  const { failed, retry } = useLoadOnShow(async () => {
     const loaded = await repository.get(id);
     setWalk(loaded);
     setMissing(loaded === null);
@@ -33,10 +35,14 @@ export default function WalkScreen() {
       setSteps(await loadWalkSteps(finished, { source, save: repository.saveSteps }));
     }
     const shareId = loaded?.shareId;
-    if (!shareId) return;
+    if (!shareId) return setShared('no');
+    // Only the server knows whether friends still see it. Never offer sharing while that is open.
     if (account.getState().kind !== 'ready') await account.refresh();
-    if (account.getState().kind !== 'ready') return;
-    await attempt(async () => setIsShared((await sharing.getSharedWalk(shareId)) !== null));
+    if (account.getState().kind !== 'ready') return setShared('unknown');
+    const problem = await attempt(async () =>
+      setShared((await sharing.getSharedWalk(shareId)) === null ? 'no' : 'yes'),
+    );
+    if (problem) setShared('unknown');
   });
 
   const track = useMemo(() => computeTrack(walk?.segments ?? []), [walk]);
@@ -44,6 +50,10 @@ export default function WalkScreen() {
     return missing ? (
       <View style={styles.details}>
         <Body>This walk no longer exists.</Body>
+      </View>
+    ) : failed ? (
+      <View style={styles.details}>
+        <LoadProblem what="This walk" onRetry={retry} />
       </View>
     ) : null;
   }
@@ -53,7 +63,8 @@ export default function WalkScreen() {
   const { shareId } = walk;
   const deleteHere = async () => {
     await repository.delete(id);
-    router.back();
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   };
   const remove = () => {
     if (!shareId) {
@@ -75,36 +86,44 @@ export default function WalkScreen() {
   const stopSharing = async () => {
     const problem = await attempt(() => sharing.unshareWalk(shareId!));
     if (problem) Alert.alert('Still shared', ACCOUNT_PROBLEMS[problem]);
-    else setIsShared(false);
+    else setShared('no');
   };
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: formatWhen(walk.startedAt) }} />
+      <Stack.Screen options={{ title: nameByTime(walk.startedAt) }} />
       <View style={styles.map}>
         {track.lines.length > 0 ? (
-          <MapView lines={track.lines} view="whole-route" />
+          <MapView lines={track.lines} view="whole-route" bottomInset={radius.sheet} />
         ) : (
           <View style={styles.noRoute}>
             <Body>No route to show. The phone did not get an accurate location during this walk.</Body>
           </View>
         )}
       </View>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.details}>
+      <ScrollView style={[styles.sheet, { backgroundColor: theme.card }]} contentContainerStyle={styles.details}>
+        <Body>{formatWhen(walk.startedAt)}</Body>
         <Row>
-          <Stat label="Distance" value={formatDistance(track.distanceMeters)} />
-          <Stat label="Time" value={formatDuration(duration)} />
+          <Stat hero label="Distance" value={formatDistance(track.distanceMeters)} />
         </Row>
         <Row>
+          <Stat label="Time" value={formatDuration(duration)} />
           <Stat label="Pace" value={formatPace(paceSecondsPerKm(track.distanceMeters, duration))} />
           <Stat label="Steps" value={stepText?.value ?? '–'} />
         </Row>
         {stepText && <Body>{stepText.note}</Body>}
-        {isShared && <Body>Friends see this walk, without its start and end.</Body>}
+        {shared === 'yes' && <Body>Friends see this walk, without its start and end.</Body>}
+        {shared === 'unknown' && (
+          <Body>
+            Friends may still see this walk. AIBO could not check. You need to be signed in and online.
+          </Body>
+        )}
         <Row>
-          {isShared ? (
+          {shared === 'yes' && (
             <Button label="Stop sharing" kind="plain" onPress={() => void stopSharing()} />
-          ) : (
+          )}
+          {shared === 'unknown' && <Button label="Check again" kind="plain" onPress={retry} />}
+          {shared === 'no' && (
             <Button
               label="Share with friends"
               onPress={() => router.push({ pathname: '/share/[id]', params: { id: String(id) } })}
@@ -121,8 +140,13 @@ export default function WalkScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  map: { flex: 3 },
-  scroll: { flex: 2 },
+  map: { flex: 2 },
+  sheet: {
+    flex: 3,
+    marginTop: -radius.sheet,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+  },
   noRoute: { flex: 1, justifyContent: 'center', padding: 24 },
-  details: { padding: 16, gap: 16 },
+  details: { padding: space.large, paddingTop: space.huge, gap: space.large },
 });

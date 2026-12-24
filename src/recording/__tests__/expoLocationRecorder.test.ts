@@ -47,11 +47,11 @@ test('stopping twice is harmless', async () => {
   expect(Location.stopLocationUpdatesAsync).not.toHaveBeenCalled();
 });
 
-test('hands over raw points with their accuracy', async () => {
+test('hands over raw points with their accuracy, altitude and speed', async () => {
   const received: GeoPoint[] = [];
   handleRecordedPoints(async (points) => void received.push(...points));
   const task = jest.mocked(TaskManager.defineTask).mock.calls[0][1];
-  const coords = { latitude: 52, longitude: 13, accuracy: 7, altitude: 30, speed: 1 };
+  const coords = { latitude: 52, longitude: 13, accuracy: 7, altitude: 30, altitudeAccuracy: 4, speed: 1 };
   await task({ data: { locations: [{ timestamp: 5, coords }] }, error: null } as never);
-  expect(received).toEqual([{ time: 5, latitude: 52, longitude: 13, accuracy: 7 }]);
+  expect(received).toEqual([{ time: 5, ...coords }]);
 });

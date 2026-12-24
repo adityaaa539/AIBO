@@ -33,7 +33,8 @@ export interface WalkRepository {
   findUnfinished(): Promise<Walk | null>;
   listFinished(): Promise<WalkSummary[]>;
   saveSteps(walkId: number, steps: StepReading): Promise<void>;
-  newShareId(walkId: number): Promise<string>;
+  /** The id of this walk on the server. Made on first use and then kept, so there is at most one copy. */
+  getShareId(walkId: number): Promise<string>;
   /** Circles around starts and ends that others must not see. They never leave the phone. */
   listHiddenPlaces(): Promise<HiddenPlace[]>;
   addHiddenPlaces(places: HiddenPlace[]): Promise<void>;

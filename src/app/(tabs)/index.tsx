@@ -1,140 +1,100 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Link, router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
-import { activeDurationMs, formatDistance, formatDuration, formatPace, paceSecondsPerKm } from '@/domain/metrics';
+import { formatDistance, formatDuration } from '@/domain/metrics';
+import { tracePath } from '@/domain/trace';
 import { computeTrack } from '@/domain/track';
-import type { Segment } from '@/domain/types';
-import { MapView } from '@/map/MapView';
-import type { RecorderProblem } from '@/recording/types';
-import { Body, Button, Card, Row, Stat } from '@/ui/components';
-import { useChosenLoop, useNow, useOnShow, useSession } from '@/ui/hooks';
-import { confirmDelete, showLocationProblem } from '@/ui/messages';
+import { weeklyTotals } from '@/domain/weeks';
+import type { WalkSummary } from '@/storage/types';
+import { ActivityItem, TRACE_SIZE } from '@/ui/ActivityItem';
+import { Body, Button, Card, Heading, LoadProblem, Row, Stat } from '@/ui/components';
+import { useLoadOnShow, useSession } from '@/ui/hooks';
 import { useServices } from '@/ui/ServicesProvider';
 import { StepMeter } from '@/ui/StepMeter';
+import { space } from '@/ui/theme';
 
-const NO_SEGMENTS: Segment[] = [];
+const RECENT = 5;
 
-export default function RecordScreen() {
-  const { session, recorder, chosenLoop } = useServices();
-  const loop = useChosenLoop();
-  const { phase, walk } = useSession();
-  const [locationAllowed, setLocationAllowed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const now = useNow(phase === 'recording');
+const UNFINISHED = {
+  recording: ['Recording a walk', 'Your route is being saved, also while you look around here.'],
+  paused: ['Your walk is paused', 'Resume or finish it when you are ready.'],
+  interrupted: ['Your walk was interrupted', 'Everything up to then is saved. You can resume or finish it.'],
+} as const;
 
-  const checkLocation = async () => setLocationAllowed(await recorder.isAllowed());
-  useOnShow(checkLocation);
+export default function HomeScreen() {
+  const { repository } = useServices();
+  const { phase } = useSession();
+  const [walks, setWalks] = useState<WalkSummary[] | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const [traces, setTraces] = useState<Record<number, string>>({});
 
-  const loopLines = useMemo(() => (loop ? [loop.line] : undefined), [loop]);
-  const segments = walk?.segments ?? NO_SEGMENTS;
-  const { distanceMeters, lines } = useMemo(() => computeTrack(segments), [segments]);
-  const lastSegment = segments.at(-1);
-  // While interrupted, time stops at the last point that was recorded.
-  const until =
-    phase === 'interrupted' ? (lastSegment?.points.at(-1)?.time ?? lastSegment?.startedAt ?? 0) : now;
-  const duration = activeDurationMs(segments, until);
-
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    try {
-      await action();
-    } catch (error) {
-      console.warn(error);
-      Alert.alert('Something went wrong', 'Please try again.');
-    } finally {
-      setBusy(false);
+  const { failed, retry } = useLoadOnShow(async () => {
+    const finished = await repository.listFinished();
+    setNow(Date.now());
+    setWalks(finished);
+    const drawn: Record<number, string> = {};
+    for (const { id } of finished.slice(0, RECENT)) {
+      const walk = await repository.get(id);
+      if (walk) drawn[id] = tracePath(computeTrack(walk.segments).lines, TRACE_SIZE, 12);
     }
-  };
-  const begin = (action: () => Promise<RecorderProblem | null>) =>
-    run(async () => {
-      const problem = await action();
-      await checkLocation();
-      if (problem) showLocationProblem(problem);
-    });
-  const finish = () =>
-    run(async () => {
-      const id = await session.finish();
-      chosenLoop.set(null);
-      if (id !== null) router.push({ pathname: '/walk/[id]', params: { id: String(id) } });
-    });
-  const discard = () =>
-    confirmDelete('Discard this walk?', 'Its route will be deleted from this phone.', session.discard);
+    setTraces(drawn);
+  });
 
+  const unfinished = phase === 'loading' || phase === 'idle' ? null : UNFINISHED[phase];
   return (
-    <View style={styles.screen}>
-      <View style={styles.map}>
-        {locationAllowed ? (
-          <MapView lines={lines} loops={loopLines} view="follow-user" />
-        ) : (
-          <View style={styles.intro}>
-            <Card title="Record a walk">
-              <Body>
-                AIBO uses your location to draw your route, also while the screen is off. Your route
-                stays on this phone.
-              </Body>
-            </Card>
-          </View>
-        )}
-      </View>
-
-      <View style={styles.panel}>
-        {phase === 'interrupted' && (
-          <Card title="Your walk was interrupted">
-            <Body>
-              The app was closed while recording. Everything up to then is saved. The missing part is
-              left out.
-            </Body>
-          </Card>
-        )}
-        {loop && (
-          <View style={styles.loop}>
-            <Body>{`Following a ${formatDistance(loop.distanceMeters)} loop (blue line)`}</Body>
-            <Row>
-              <Button label="Remove loop" kind="plain" onPress={() => chosenLoop.set(null)} />
-            </Row>
-          </View>
-        )}
-        {phase !== 'loading' && <StepMeter walking={walk !== null} />}
-        {walk && (
+    <ScrollView contentContainerStyle={styles.content}>
+      {unfinished && (
+        <Card title={unfinished[0]}>
+          <Body>{unfinished[1]}</Body>
           <Row>
-            <Stat label="Distance" value={formatDistance(distanceMeters)} />
-            <Stat label={phase === 'paused' ? 'Time (paused)' : 'Time'} value={formatDuration(duration)} />
-            <Stat label="Pace" value={formatPace(paceSecondsPerKm(distanceMeters, duration))} />
+            <Button label="Open recording" onPress={() => router.navigate('/record')} />
           </Row>
-        )}
-
-        {phase === 'idle' && (
+        </Card>
+      )}
+      {failed && <LoadProblem what="Your walks" onRetry={retry} />}
+      {!failed && walks && walks.length > 0 && <ThisWeek walks={walks} now={now} />}
+      <Card>
+        <StepMeter walking={false} />
+      </Card>
+      {!failed && walks?.length === 0 && !unfinished && (
+        <Card title="Nothing recorded yet">
+          <Body>Record a walk and its route, distance and pace appear here. It stays on this phone.</Body>
           <Row>
-            <Button label="Start" disabled={busy} onPress={() => void begin(session.start)} />
+            <Button label="Record your first walk" onPress={() => router.navigate('/record')} />
           </Row>
-        )}
-        {phase === 'recording' && (
-          <Row>
-            <Button label="Pause" kind="plain" disabled={busy} onPress={() => void run(session.pause)} />
-            <Button label="Stop" disabled={busy} onPress={() => void finish()} />
-          </Row>
-        )}
-        {(phase === 'paused' || phase === 'interrupted') && (
-          <>
-            <Row>
-              <Button label="Resume" kind="plain" disabled={busy} onPress={() => void begin(session.resume)} />
-              <Button label="Finish" disabled={busy} onPress={() => void finish()} />
-            </Row>
-            <Row>
-              <Button label="Discard" kind="danger" disabled={busy} onPress={discard} />
-            </Row>
-          </>
-        )}
-      </View>
-    </View>
+        </Card>
+      )}
+      {!failed && walks && walks.length > 0 && (
+        <>
+          <Heading>Recent walks</Heading>
+          {walks.slice(0, RECENT).map((walk) => (
+            <ActivityItem key={walk.id} walk={walk} trace={traces[walk.id]} />
+          ))}
+        </>
+      )}
+    </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  map: { flex: 1 },
-  intro: { flex: 1, justifyContent: 'center', padding: 16 },
-  panel: { padding: 16, gap: 14 },
-  loop: { gap: 8 },
-});
+function ThisWeek({ walks, now }: { walks: WalkSummary[]; now: number }) {
+  const [week] = weeklyTotals(walks, now, 1);
+  const distance = formatDistance(week.distanceMeters);
+  const time = formatDuration(week.durationMs);
+  const count = `${week.count} ${week.count === 1 ? 'walk' : 'walks'}`;
+  return (
+    <Link href="/you" asChild>
+      <Pressable accessibilityRole="button" accessibilityLabel={`This week: ${distance}, ${time}, ${count}`}>
+        <Card title="This week">
+          <Row>
+            <Stat label="Distance" value={distance} />
+            <Stat label="Time" value={time} />
+            <Stat label="Walks" value={String(week.count)} />
+          </Row>
+        </Card>
+      </Pressable>
+    </Link>
+  );
+}
+
+const styles = StyleSheet.create({ content: { padding: space.large, gap: space.large } });

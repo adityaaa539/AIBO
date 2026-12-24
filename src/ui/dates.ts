@@ -18,3 +18,16 @@ export function formatDay(date: string): string {
     year: 'numeric',
   });
 }
+
+/** 5 Oct */
+export const formatShortDay = (time: number) =>
+  new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+/** What to call a walk that has no name of its own. */
+export function nameByTime(time: number): string {
+  const hour = new Date(time).getHours();
+  if (hour >= 5 && hour < 12) return 'Morning walk';
+  if (hour >= 12 && hour < 17) return 'Afternoon walk';
+  if (hour >= 17 && hour < 22) return 'Evening walk';
+  return 'Night walk';
+}

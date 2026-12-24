@@ -17,8 +17,6 @@ interface Prepared {
   route: SharedRoute;
   /** Circles that are not saved yet. */
   newPlaces: HiddenPlace[];
-  /** Given on the first try, so that a second try cannot make a second copy. */
-  shareId: string | null;
 }
 
 /** Shows what friends will see. The same data is sent. */
@@ -36,7 +34,7 @@ export default function ShareScreen() {
     const walk = await repository.get(id);
     if (!walk || walk.endedAt === null) return setMissing(true);
     const known = await repository.listHiddenPlaces();
-    setPrepared({ ...prepareShare({ ...walk, endedAt: walk.endedAt }, known), shareId: null });
+    setPrepared(prepareShare({ ...walk, endedAt: walk.endedAt }, known));
   });
 
   if (missing) {
@@ -75,9 +73,8 @@ export default function ShareScreen() {
     const problem = await attempt(async () => {
       // Saved first: without them the next walk from here would be cut differently.
       await repository.addHiddenPlaces(prepared.newPlaces);
-      const shareId = prepared.shareId ?? (await repository.newShareId(id));
-      setPrepared({ route, newPlaces: [], shareId });
-      await sharing.shareWalk(userId, shareId, route);
+      setPrepared({ route, newPlaces: [] });
+      await sharing.shareWalk(userId, await repository.getShareId(id), route);
     });
     setBusy(false);
     if (problem) return Alert.alert('Not shared', ACCOUNT_PROBLEMS[problem]);

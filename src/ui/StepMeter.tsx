@@ -43,6 +43,6 @@ function Reading({ count, label }: { count: number | null; label: string }) {
 const styles = StyleSheet.create({
   meter: { gap: 2 },
   reading: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  count: { fontSize: 40, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  count: { fontSize: 34, fontWeight: '800', fontVariant: ['tabular-nums'] },
   label: { fontSize: 17, fontWeight: '600' },
 });
