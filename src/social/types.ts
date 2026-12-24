@@ -74,7 +74,7 @@ export type SharedWalk = SharedWalkSummary & SharedRoute;
 /** Each function throws a SocialError when it does not work. */
 export interface SharingBackend {
   shareWalk(userId: string, id: string, route: SharedRoute): Promise<void>;
-  /** The latest walks of friends and me. */
+  /** The latest activities of friends and me. */
   listSharedWalks(): Promise<SharedWalkSummary[]>;
   /** Null when it is no longer shared. */
   getSharedWalk(id: string): Promise<SharedWalk | null>;

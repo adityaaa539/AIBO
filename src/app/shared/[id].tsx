@@ -2,7 +2,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { formatDistance, formatDuration, formatPace, paceSecondsPerKm } from '@/domain/metrics';
+import { describePace, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
+import { SPORT_NAMES } from '@/domain/sports';
 import { MapView } from '@/map/MapView';
 import { attempt } from '@/social/attempt';
 import type { SharedWalk, SocialProblem } from '@/social/types';
@@ -12,7 +13,7 @@ import { useAccount, useOnShow } from '@/ui/hooks';
 import { ACCOUNT_PROBLEMS } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
 
-/** A walk that a friend shared, or one of mine as friends see it. */
+/** An activity that a friend shared, or one of mine as friends see it. */
 export default function SharedWalkScreen() {
   const { sharing } = useServices();
   const account = useAccount();
@@ -35,7 +36,7 @@ export default function SharedWalkScreen() {
             </Row>
           </>
         ) : walk === null ? (
-          <Body>This walk is no longer shared.</Body>
+          <Body>This activity is no longer shared.</Body>
         ) : (
           <ActivityIndicator />
         )}
@@ -44,6 +45,8 @@ export default function SharedWalkScreen() {
   }
 
   const durationMs = walk.durationSeconds * 1000;
+  const average = describePace(walk.sport, paceSecondsPerKm(walk.distanceMeters, durationMs));
+  const title = `${SPORT_NAMES[walk.sport]} · ${formatDay(walk.walkedOn)}`;
   const isMine = account.kind === 'ready' && account.userId === walk.ownerId;
   const stop = async () => {
     setBusy(true);
@@ -56,7 +59,7 @@ export default function SharedWalkScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: by ? `${by} · ${formatDay(walk.walkedOn)}` : formatDay(walk.walkedOn) }} />
+      <Stack.Screen options={{ title: by ? `${by} · ${title}` : title }} />
       {walk.lines.length > 0 && (
         <View style={styles.map}>
           <MapView lines={walk.lines} view="whole-route" />
@@ -68,12 +71,12 @@ export default function SharedWalkScreen() {
           <Stat label="Time" value={formatDuration(durationMs)} />
         </Row>
         <Row>
-          <Stat label="Pace" value={formatPace(paceSecondsPerKm(walk.distanceMeters, durationMs))} />
+          <Stat label={`Average ${average.label.toLowerCase()}`} value={average.value} />
         </Row>
         <Body>
           {walk.lines.length > 0
             ? 'The start and end of the route are hidden. Numbers are rounded.'
-            : 'This walk was too short to show a route. Numbers are rounded.'}
+            : `This ${walk.sport} was too short to show a route. Numbers are rounded.`}
         </Body>
         {isMine && (
           <Row>

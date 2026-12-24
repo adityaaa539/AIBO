@@ -2,11 +2,13 @@ import { localDate } from './calendar';
 import { TRACK_RULES } from './config';
 import { hideEnds, newHiddenPlaces, type HiddenPlace } from './hideEnds';
 import { activeDurationMs } from './metrics';
+import type { Sport } from './sports';
 import { computeTrack } from './track';
 import type { Place, Recording } from './types';
 
-/** Everything others get to know about a walk. */
+/** Everything others get to know about an activity. */
 export interface SharedRoute {
+  sport: Sport;
   /** A date without a time of day. */
   walkedOn: string;
   distanceMeters: number;
@@ -30,8 +32,8 @@ const rounded = ({ latitude, longitude }: Place): Place => ({
 });
 
 /**
- * Turns a walk into what may be shared. Save `newPlaces` before sending the route, so that the
- * next walk from the same place is cut at the same circle.
+ * Turns an activity into what may be shared. Save `newPlaces` before sending the route, so that the
+ * next one from the same place is cut at the same circle.
  */
 export function prepareShare(
   walk: Recording & { startedAt: number; endedAt: number },
@@ -46,6 +48,7 @@ export function prepareShare(
   const newPlaces = newHiddenPlaces(readings, known, random);
   return {
     route: {
+      sport: walk.sport,
       walkedOn: localDate(walk.startedAt),
       // Exact numbers would tell how much was cut off.
       distanceMeters: roundTo(distanceMeters, 100),

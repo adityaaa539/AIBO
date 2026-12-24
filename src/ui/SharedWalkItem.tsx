@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatDistance, formatDuration } from '@/domain/metrics';
+import { SPORT_NAMES } from '@/domain/sports';
 import type { SharedWalkSummary } from '@/social/types';
 
 import { Avatar, Card, Heading } from './components';
@@ -19,7 +20,7 @@ export function SharedWalkItem({ walk, by }: { walk: SharedWalkSummary; by: stri
             <Avatar name={by} />
             <View style={styles.words}>
               <Heading>{numbers}</Heading>
-              <Text style={{ color: theme.muted }}>{`${by} · ${formatDay(walk.walkedOn)}`}</Text>
+              <Text style={{ color: theme.muted }}>{`${by} · ${SPORT_NAMES[walk.sport]} · ${formatDay(walk.walkedOn)}`}</Text>
             </View>
           </View>
         </Card>

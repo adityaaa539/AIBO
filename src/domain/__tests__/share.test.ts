@@ -32,7 +32,7 @@ test('shares the day, rounded numbers and the middle of the route', () => {
 
 test('contains nothing but the listed fields', () => {
   const { route } = prepareShare(walkOf(readings(3000)), []);
-  expect(Object.keys(route).sort()).toEqual(['distanceMeters', 'durationSeconds', 'lines', 'walkedOn']);
+  expect(Object.keys(route).sort()).toEqual(['distanceMeters', 'durationSeconds', 'lines', 'sport', 'walkedOn']);
   expect(Object.keys(route.lines[0][0]).sort()).toEqual(['latitude', 'longitude']);
   // About one metre. More would be noise.
   expect(String(route.lines[0][0].latitude).split('.')[1].length).toBeLessThanOrEqual(5);

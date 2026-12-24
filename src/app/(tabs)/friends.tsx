@@ -29,7 +29,7 @@ export default function FriendsScreen() {
       {state.kind === 'checking' && <ActivityIndicator color={theme.primary} />}
 
       {state.kind === 'signed-out' && (
-        <Card title="Walk with friends">
+        <Card title="Move with friends">
           <Body>
             You only need an account for friends. Everything else works without one, and nothing is
             shared by itself.

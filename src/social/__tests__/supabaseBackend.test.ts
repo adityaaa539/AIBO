@@ -242,12 +242,12 @@ describe('friends', () => {
 
 describe('shared walks', () => {
   const lines = [[{ latitude: 28.5, longitude: 77.1 }, { latitude: 28.6, longitude: 77.2 }]];
-  const row = { id: 'walk', owner: 'me', walked_on: '2026-12-23', distance_m: 2500, duration_s: 1800 };
-  const walk = { id: 'walk', ownerId: 'me', walkedOn: '2026-12-23', distanceMeters: 2500, durationSeconds: 1800 };
+  const row = { id: 'walk', owner: 'me', sport: 'ride', walked_on: '2026-12-23', distance_m: 2500, duration_s: 1800 };
+  const walk = { id: 'walk', ownerId: 'me', sport: 'ride', walkedOn: '2026-12-23', distanceMeters: 2500, durationSeconds: 1800 };
 
   test('sends exactly the prepared walk', async () => {
     const { backend, requests } = setup({ '/rest/v1/shared_walks': { status: 201, body: null } });
-    await backend.shareWalk('me', 'walk', { walkedOn: '2026-12-23', distanceMeters: 2500, durationSeconds: 1800, lines });
+    await backend.shareWalk('me', 'walk', { sport: 'ride', walkedOn: '2026-12-23', distanceMeters: 2500, durationSeconds: 1800, lines });
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ method: 'POST' });
     expect(requests[0].body).toEqual({ ...row, route: [[[77.1, 28.5], [77.2, 28.6]]] });
@@ -255,7 +255,7 @@ describe('shared walks', () => {
 
   test('sending the same walk again after a lost answer is fine', async () => {
     const { backend } = setup({ '/rest/v1/shared_walks': { status: 409, body: { code: '23505', message: 'duplicate key' } } });
-    await backend.shareWalk('me', 'walk', { walkedOn: '2026-12-23', distanceMeters: 1, durationSeconds: 1, lines: [] });
+    await backend.shareWalk('me', 'walk', { sport: 'ride', walkedOn: '2026-12-23', distanceMeters: 1, durationSeconds: 1, lines: [] });
   });
 
   test('says when there is no more room', async () => {
@@ -263,7 +263,7 @@ describe('shared walks', () => {
       '/rest/v1/shared_walks': { status: 400, body: { code: 'P0001', message: 'too many shared walks' } },
     });
     await expect(
-      backend.shareWalk('me', 'walk', { walkedOn: '2026-12-23', distanceMeters: 1, durationSeconds: 1, lines: [] }),
+      backend.shareWalk('me', 'walk', { sport: 'ride', walkedOn: '2026-12-23', distanceMeters: 1, durationSeconds: 1, lines: [] }),
     ).rejects.toMatchObject({ problem: 'sharing-full' });
   });
 

@@ -1,6 +1,6 @@
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
 
-import { SPORTS } from '@/domain/sports';
+import { SPORTS, type Sport } from '@/domain/sports';
 import type { Place } from '@/domain/types';
 
 import {
@@ -58,15 +58,17 @@ const toProfile = (row: ProfileRow): Profile => ({
 interface SharedWalkRow {
   id: string;
   owner: string;
+  sport: Sport;
   walked_on: string;
   distance_m: number;
   duration_s: number;
 }
 const UNIQUE_VIOLATION = '23505';
-const SUMMARY_COLUMNS = 'id, owner, walked_on, distance_m, duration_s';
+const SUMMARY_COLUMNS = 'id, owner, sport, walked_on, distance_m, duration_s';
 const toSummary = (row: SharedWalkRow): SharedWalkSummary => ({
   id: row.id,
   ownerId: row.owner,
+  sport: row.sport,
   walkedOn: row.walked_on,
   distanceMeters: row.distance_m,
   durationSeconds: row.duration_s,
@@ -212,10 +214,11 @@ function createBackend(client: SupabaseClient): Backend {
       checkData(await client.from('blocks').delete().eq('blocked', personId));
     },
 
-    async shareWalk(userId, id, { walkedOn, distanceMeters, durationSeconds, lines }) {
+    async shareWalk(userId, id, { sport, walkedOn, distanceMeters, durationSeconds, lines }) {
       const result = await client.from('shared_walks').insert({
         id,
         owner: userId,
+        sport,
         walked_on: walkedOn,
         distance_m: distanceMeters,
         duration_s: durationSeconds,

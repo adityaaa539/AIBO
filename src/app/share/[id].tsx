@@ -40,7 +40,7 @@ export default function ShareScreen() {
   if (missing) {
     return (
       <View style={styles.details}>
-        <Body>This walk no longer exists.</Body>
+        <Body>This activity no longer exists.</Body>
       </View>
     );
   }
@@ -57,7 +57,7 @@ export default function ShareScreen() {
   if (accountState.kind === 'signed-out' || accountState.kind === 'unnamed') {
     return (
       <View style={styles.details}>
-        <Body>To share a walk, sign in and choose a name on the Friends tab first.</Body>
+        <Body>To share an activity, sign in and choose a name on the Friends tab first.</Body>
         <Row>
           <Button label="Go to Friends" onPress={() => router.navigate('/friends')} />
         </Row>
@@ -71,7 +71,7 @@ export default function ShareScreen() {
   const share = async () => {
     setBusy(true);
     const problem = await attempt(async () => {
-      // Saved first: without them the next walk from here would be cut differently.
+      // Saved first: without them the next one from here would be cut differently.
       await repository.addHiddenPlaces(prepared.newPlaces);
       setPrepared({ route, newPlaces: [] });
       await sharing.shareWalk(userId, await repository.getShareId(id), route);
@@ -97,10 +97,10 @@ export default function ShareScreen() {
         <Body>
           {route.lines.length > 0
             ? 'This is exactly what friends will see. At least 200 m around your start and end are cut off, also where you passed by again.'
-            : 'This walk is too short to show a route without giving away where you started. Friends see only the numbers.'}
+            : `This ${route.sport} is too short to show a route without giving away where you started. Friends see only the numbers.`}
         </Body>
         <Body>
-          {`They also see the date (${formatDay(route.walkedOn)}), but no time of day and no steps. Friends you add later see it too. You can stop sharing at any time.`}
+          {`They also see the sport and the date (${formatDay(route.walkedOn)}), but no time of day and no steps. Friends you add later see it too. You can stop sharing at any time.`}
         </Body>
         <Row>
           <Button label="Share" disabled={busy} onPress={() => void share()} />

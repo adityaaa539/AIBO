@@ -2,12 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { listSports } from '@/domain/sports';
+import { listSports, SPORT_NAMES, SPORTS, type Sport } from '@/domain/sports';
 import { formatDistance, formatDuration } from '@/domain/metrics';
 import { weeklyTotals } from '@/domain/weeks';
 import type { WalkSummary } from '@/storage/types';
 import { ActivityItem } from '@/ui/ActivityItem';
-import { Avatar, Body, Button, Card, LoadProblem, Row, Stat, Switcher } from '@/ui/components';
+import { Avatar, Body, Button, Card, Chip, LoadProblem, Row, Stat, Switcher } from '@/ui/components';
 import { formatShortDay } from '@/ui/dates';
 import { useAccount, useLoadOnShow, useOnShow } from '@/ui/hooks';
 import { useServices } from '@/ui/ServicesProvider';
@@ -74,7 +74,10 @@ export default function YouScreen() {
 
 function Progress({ walks, now }: { walks: WalkSummary[]; now: number }) {
   const [selected, setSelected] = useState(WEEKS - 1);
-  const weeks = weeklyTotals(walks, now, WEEKS);
+  const [sport, setSport] = useState<Sport | null>(null);
+  const recorded = SPORTS.filter((option) => walks.some((walk) => walk.sport === option));
+  const shown = sport ? walks.filter((walk) => walk.sport === sport) : walks;
+  const weeks = weeklyTotals(shown, now, WEEKS);
   const { start, distanceMeters, durationMs, count } = weeks[selected];
   const sunday = new Date(start);
   sunday.setDate(sunday.getDate() + 6);
@@ -84,6 +87,19 @@ function Progress({ walks, now }: { walks: WalkSummary[]; now: number }) {
       : `${formatShortDay(start)} to ${formatShortDay(sunday.getTime())}`;
   return (
     <Card title={title}>
+      {recorded.length > 1 && (
+        <View style={styles.sports}>
+          <Chip label="All sports" selected={sport === null} onPress={() => setSport(null)} />
+          {recorded.map((option) => (
+            <Chip
+              key={option}
+              label={SPORT_NAMES[option]}
+              selected={option === sport}
+              onPress={() => setSport(option)}
+            />
+          ))}
+        </View>
+      )}
       <Row>
         <Stat label="Distance" value={formatDistance(distanceMeters)} />
         <Stat label="Time" value={formatDuration(durationMs)} />
@@ -101,4 +117,5 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: space.large },
   name: { flex: 1 },
   content: { padding: space.large, gap: space.medium },
+  sports: { flexDirection: 'row', flexWrap: 'wrap', gap: space.small },
 });

@@ -370,9 +370,9 @@ test('blocking a stranger by id does not reveal the name', async () => {
   expect(await names(eve)).toEqual(['Eve28']);
 });
 
-test('the newest migration keeps everything that is already online, even odd rows', async () => {
+test('the migration for profiles keeps everything that was online, even odd rows', async () => {
   const id = '00000000-0000-4000-9000-000000000001';
-  const old = await createDatabase(async (db) => {
+  const old = await createDatabase('20261224000000_profiles.sql', async (db) => {
     await db.query(`insert into auth.users values ($1, 'old@example.com')`, [id]);
     await db.query(`insert into profiles (id, display_name) values ($1, 'Old')`, [id]);
     await db.query(
@@ -390,4 +390,51 @@ test('the newest migration keeps everything that is already online, even odd row
   expect((await me('select * from weekly_distances')).rows).toHaveLength(1);
   // Nobody knows when these were made, so nothing is claimed.
   expect((await old.db.query('select created_at from profiles')).rows).toEqual([{ created_at: null }]);
+});
+
+describe('sports of shared activities', () => {
+  const shareAs = (from: Person, sport: string) =>
+    from.run(
+      `insert into shared_walks (id, owner, walked_on, distance_m, duration_s, route, sport)
+       values (gen_random_uuid(), $1, '2026-12-20', 2500, 1800, '[]', $2)`,
+      [from.id, sport],
+    );
+
+  test('friends see the sport, strangers see nothing', async () => {
+    const [asha, ben, eve] = [await world.person('Asha29'), await world.person('Ben29'), await world.person('Eve29')];
+    await world.befriend(asha, ben);
+    for (const sport of ['walk', 'run', 'ride', 'hike']) await shareAs(asha, sport);
+    const seen = async (viewer: Person) => (await viewer.run('select sport from shared_walks order by sport')).rows;
+    expect(await seen(ben)).toEqual([{ sport: 'hike' }, { sport: 'ride' }, { sport: 'run' }, { sport: 'walk' }]);
+    expect(await seen(eve)).toEqual([]);
+  });
+
+  test('only known sports, and nobody can change one afterwards', async () => {
+    const asha = await world.person('Asha30');
+    await expect(shareAs(asha, 'teleport')).rejects.toThrow(/check constraint/);
+    await shareAs(asha, 'ride');
+    await expect(asha.run(`update shared_walks set sport = 'walk'`)).rejects.toThrow(/permission denied/);
+  });
+
+  test('version 0.7.0 of the app still shares walks', async () => {
+    const asha = await world.person('Asha31');
+    await world.share(asha);
+    expect((await asha.run('select sport from shared_walks')).rows).toEqual([{ sport: 'walk' }]);
+  });
+
+  test('what was online before is a walk', async () => {
+    const id = '00000000-0000-4000-9000-000000000002';
+    const old = await createDatabase('20261224120000_sports.sql', async (db) => {
+      await db.query(`insert into auth.users values ($1, 'old@example.com')`, [id]);
+      await db.query(`insert into profiles (id, display_name) values ($1, 'Old')`, [id]);
+      await db.query(
+        `insert into shared_walks (id, owner, walked_on, distance_m, duration_s, route)
+         values ($1, $1, '2026-12-20', 2500, 1800, '[]')`,
+        [id],
+      );
+    });
+    expect((await old.as(id)('select id, sport, distance_m from shared_walks')).rows).toEqual([
+      { id, sport: 'walk', distance_m: 2500 },
+    ]);
+  });
 });

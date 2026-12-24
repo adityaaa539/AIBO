@@ -19,13 +19,12 @@ const SUPABASE = `
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
 
-/** `beforeLast` runs just before the newest migration, to fill the database the way it is online. */
-export async function createDatabase(beforeLast?: (db: PGlite) => Promise<void>) {
+/** `fill` runs just before the migration `before`, to fill the database the way it was online. */
+export async function createDatabase(before?: string, fill?: (db: PGlite) => Promise<void>) {
   const db = new PGlite();
   await db.exec(SUPABASE);
-  const files = readdirSync(MIGRATIONS).sort();
-  for (const file of files) {
-    if (file === files.at(-1)) await beforeLast?.(db);
+  for (const file of readdirSync(MIGRATIONS).sort()) {
+    if (file === before) await fill?.(db);
     await db.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
   }
   let count = 0;

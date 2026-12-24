@@ -25,7 +25,7 @@ interface Social {
   entries: WeekEntry[];
 }
 
-/** Leaderboard, shared walks and friends. For a signed-in person. */
+/** Leaderboard, shared activities and friends. For a signed-in person. */
 export function FriendsHome({ userId }: { userId: string }) {
   const theme = useTheme();
   const { friends: backend, sharing, repository } = useServices();
@@ -109,11 +109,11 @@ export function FriendsHome({ userId }: { userId: string }) {
       )}
 
       {social?.walks.length === 0 && (
-        <Card title="Shared walks">
-          <Body>Nothing shared yet. Open one of your walks to share it.</Body>
+        <Card title="Shared activities">
+          <Body>Nothing shared yet. Open one of your activities to share it.</Body>
         </Card>
       )}
-      {social && social.walks.length > 0 && <Heading>Shared walks</Heading>}
+      {social && social.walks.length > 0 && <Heading>Shared activities</Heading>}
       {social?.walks.map((walk) => (
         <SharedWalkItem key={walk.id} walk={walk} by={nameOf(walk.ownerId)} />
       ))}
@@ -151,7 +151,7 @@ export function FriendsHome({ userId }: { userId: string }) {
               label="Send code"
               onPress={() =>
                 void Share.share({
-                  message: `Walk with me on AIBO. Open Friends in the app and enter this code: ${readable(invite)}`,
+                  message: `Join me on AIBO. Open Friends in the app and enter this code: ${readable(invite)}`,
                 }).catch((error: unknown) => console.warn('Sharing did not open', error))
               }
             />

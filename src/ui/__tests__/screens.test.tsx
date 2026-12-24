@@ -565,6 +565,28 @@ describe('you', () => {
     expect(screen.queryByText('This week')).toBeNull();
   });
 
+  test('the chart can show one sport', async () => {
+    await saveLongWalk();
+    await saveWalk('hike'); // In 1970, so the sport is offered, but not in these weeks.
+    const ride = await mockServices.repository.start(Date.now(), 'ride');
+    await mockServices.repository.finish(ride, Date.now() + 60_000);
+    await open('/you');
+    expect(await screen.findByLabelText('Activities: 2')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Running' })).toBeNull();
+    await press('Cycling');
+    expect(screen.getByLabelText('Activities: 1')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Distance: 0.00 km')).toBeOnTheScreen();
+    await press('All sports');
+    expect(screen.getByLabelText('Activities: 2')).toBeOnTheScreen();
+  });
+
+  test('no choice of sports when there is only one', async () => {
+    await saveLongWalk();
+    await open('/you');
+    await screen.findByText('This week');
+    expect(screen.queryByRole('button', { name: 'All sports' })).toBeNull();
+  });
+
   test('opens the settings', async () => {
     await open('/you');
     await press('Settings');
@@ -855,6 +877,7 @@ describe('friends', () => {
 const bensWalk: SharedWalk = {
   id: 'bens-walk',
   ownerId: 'ben',
+  sport: 'walk',
   walkedOn: '2026-12-20',
   distanceMeters: 4200,
   durationSeconds: 3000,
@@ -1008,6 +1031,23 @@ describe('sharing', () => {
     expect(await screen.findByLabelText('2 points')).toBeOnTheScreen();
     expect(screen.getByText('4.20 km')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Stop sharing' })).toBeNull();
+  });
+
+  test('a shared ride is shown as a ride, with speed', async () => {
+    online.walks = [{ ...bensWalk, sport: 'ride' }];
+    await open('/friends');
+    await user.press(await screen.findByText(/^Ben · Cycling ·/));
+    expect(await screen.findByLabelText('Average speed: 5.0 km/h')).toBeOnTheScreen();
+  });
+
+  test('sharing sends the sport, but neither climb nor speed', async () => {
+    await open(`/share/${await saveWalk('run')}`);
+    await press('Share');
+    expect(online.walks).toHaveLength(1);
+    expect(Object.keys(online.walks[0]).sort()).toEqual(
+      ['distanceMeters', 'durationSeconds', 'id', 'lines', 'ownerId', 'sport', 'walkedOn'],
+    );
+    expect(online.walks[0].sport).toBe('run');
   });
 
   test('stops sharing one of my walks from the Friends tab', async () => {
