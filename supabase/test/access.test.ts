@@ -337,13 +337,22 @@ describe('impossible data', () => {
 
   test('one person can fill about 10 MB, not the whole database', async () => {
     const asha = await world.person('Asha26');
-    const big = () => [Array.from({ length: 8000 }, () => [Math.random() * 100, Math.random() * 80].map((n) => Number(n.toFixed(5))))];
-    let shared = 0;
-    const fill = async () => {
-      for (; shared < 200; shared++) await world.share(asha, big());
-    };
-    await expect(fill()).rejects.toThrow(/too many shared walks/);
-    expect(shared).toBeGreaterThan(50);
+    /** Rows of about 217 kB that cannot be compressed, written without the checks. */
+    const fill = (rows: number) =>
+      world.db.exec(`
+        set session_replication_role = replica;
+        insert into shared_walks (id, owner, walked_on, distance_m, duration_s, route)
+          select gen_random_uuid(), '${asha.id}', '2026-01-01', 1, 1,
+            (select jsonb_agg(md5(random()::text || walk || i)) from generate_series(1, 7000) as i)
+          from generate_series(1, ${rows}) as walk;
+        reset session_replication_role;`);
+    await fill(30);
+    await world.share(asha);
+    await fill(20);
+    await expect(world.share(asha)).rejects.toThrow(/too many shared walks/);
+    // Removing some makes room again.
+    await asha.run(`delete from shared_walks where id in (select id from shared_walks limit 20)`);
+    await world.share(asha);
   });
 
   test('only weeks around now can be on the leaderboard', async () => {
