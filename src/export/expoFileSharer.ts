@@ -4,7 +4,7 @@ import { shareAsync } from 'expo-sharing';
 import type { FileSharer } from './types';
 
 /** About 1,000 hours of recording. */
-const MAX_BYTES = 100_000_000;
+const MAX_BYTES = 150_000_000;
 
 /** Only this app can read it. The app that was chosen gets access to the one file. */
 const exportFolder = () => new Directory(Paths.cache, 'export');
