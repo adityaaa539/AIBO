@@ -2,7 +2,7 @@
   "expo": {
     "name": "AIBO",
     "slug": "aibo",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "orientation": "portrait",
     "scheme": "aibo",
     "userInterfaceStyle": "dark",
@@ -11,7 +11,7 @@
     "platforms": ["android", "ios"],
     "ios": { "bundleIdentifier": "com.adityaaa539.aibo" },
     "android": {
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",
         "monochromeImage": "./assets/icon-monochrome.png",

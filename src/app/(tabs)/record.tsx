@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { activeDurationMs, describePace, formatClimb, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import { isOnFoot, SPORT_NAMES, SPORTS, type Sport } from '@/domain/sports';
@@ -97,39 +97,42 @@ export default function RecordScreen() {
       </View>
 
       <View style={[styles.panel, { backgroundColor: theme.card }]}>
-        {phase === 'interrupted' && (
-          <Card title={`Your ${sport} was interrupted`}>
-            <Body>
-              The app was closed while recording. Everything up to then is saved. The missing part is
-              left out.
-            </Body>
-          </Card>
-        )}
-        {loop && (
-          <View style={styles.loop}>
-            <Body>{`Following a ${formatDistance(loop.distanceMeters)} loop (light blue line)`}</Body>
-            <Row>
-              <Button label="Remove loop" kind="plain" onPress={() => chosenLoop.set(null)} />
-            </Row>
-          </View>
-        )}
-        {gps && <GpsMeter status={gps} />}
-        {walk && (
-          <>
-            <Row>
-              <Stat hero label="Distance" value={formatDistance(distanceMeters)} />
-            </Row>
-            <Row>
-              <Stat label={phase === 'paused' ? 'Time (paused)' : 'Time'} value={formatDuration(duration)} />
-              <Stat label={`${current.label} now`} value={current.value} />
-            </Row>
-            <Row>
-              <Stat label={`Average ${average.label.toLowerCase()}`} value={average.value} />
-              <Stat label="Climb, about" value={formatClimb(climbMeters)} />
-            </Row>
-          </>
-        )}
-        {(!walk || isOnFoot(sport)) && <StepMeter during={walk && sport} />}
+        {/* Scrolls on a small phone, so that the buttons below always stay in reach. */}
+        <ScrollView style={styles.numbers} contentContainerStyle={styles.numbersContent}>
+          {phase === 'interrupted' && (
+            <Card title={`Your ${sport} was interrupted`}>
+              <Body>
+                The app was closed while recording. Everything up to then is saved. The missing part is
+                left out.
+              </Body>
+            </Card>
+          )}
+          {loop && (
+            <View style={styles.loop}>
+              <Body>{`Following a ${formatDistance(loop.distanceMeters)} loop (light blue line)`}</Body>
+              <Row>
+                <Button label="Remove loop" kind="plain" onPress={() => chosenLoop.set(null)} />
+              </Row>
+            </View>
+          )}
+          {gps && <GpsMeter status={gps} />}
+          {walk && (
+            <>
+              <Row>
+                <Stat hero label="Distance" value={formatDistance(distanceMeters)} />
+              </Row>
+              <Row>
+                <Stat even label={phase === 'paused' ? 'Time (paused)' : 'Time'} value={formatDuration(duration)} />
+                <Stat even label={`${current.label} now`} value={current.value} />
+              </Row>
+              <Row>
+                <Stat even label={`Average ${average.label.toLowerCase()}`} value={average.value} />
+                <Stat even label="Climb, about" value={formatClimb(climbMeters)} />
+              </Row>
+            </>
+          )}
+          {(!walk || isOnFoot(sport)) && <StepMeter during={walk && sport} />}
+        </ScrollView>
 
         {phase === 'idle' && (
           <>
@@ -137,6 +140,7 @@ export default function RecordScreen() {
               {sports.map((option) => (
                 <Chip
                   key={option}
+                  compact
                   label={SPORT_NAMES[option]}
                   selected={option === sport}
                   onPress={() => setChosen(option)}
@@ -175,6 +179,7 @@ const styles = StyleSheet.create({
   map: { flex: 1 },
   intro: { flex: 1, justifyContent: 'center', padding: space.large },
   panel: {
+    maxHeight: '85%',
     gap: space.medium,
     padding: space.large,
     paddingTop: space.huge,
@@ -182,6 +187,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
   },
+  numbers: { flexGrow: 0, flexShrink: 1 },
+  numbersContent: { gap: space.medium },
   loop: { gap: space.small },
   sports: { flexDirection: 'row', flexWrap: 'wrap', gap: space.small },
 });

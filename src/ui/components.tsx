@@ -41,11 +41,13 @@ interface ChipProps {
   label: string;
   selected: boolean;
   disabled?: boolean;
+  /** Takes less room, and shares a row evenly with the others. */
+  compact?: boolean;
   onPress: () => void;
 }
 
 /** One of several choices. */
-export function Chip({ label, selected, disabled = false, onPress }: ChipProps) {
+export function Chip({ label, selected, disabled = false, compact = false, onPress }: ChipProps) {
   const theme = useTheme();
   return (
     <Pressable
@@ -55,6 +57,7 @@ export function Chip({ label, selected, disabled = false, onPress }: ChipProps) 
       onPress={onPress}
       style={[
         styles.chip,
+        compact && styles.compactChip,
         {
           backgroundColor: theme.background,
           borderColor: selected ? theme.primary : theme.border,
@@ -103,12 +106,14 @@ interface StatProps {
   value: string;
   /** The one number that matters most on the screen. */
   hero?: boolean;
+  /** As wide as the others in its row, so that numbers in rows below each other line up. */
+  even?: boolean;
 }
 
-export function Stat({ label, value, hero = false }: StatProps) {
+export function Stat({ label, value, hero = false, even = false }: StatProps) {
   const theme = useTheme();
   return (
-    <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.stat}>
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={[styles.stat, even && styles.evenStat]}>
       <Text style={[type.small, { color: theme.muted }]}>{label}</Text>
       <Text
         style={[hero ? type.hero : type.number, { color: theme.text }]}
@@ -219,10 +224,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     justifyContent: 'center',
   },
+  compactChip: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 9 },
   switcher: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   switcherItem: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3 },
   // As wide as its number needs, so that a long distance is not cut off next to a short count.
   stat: { flexGrow: 1, flexShrink: 1, gap: 2 },
+  evenStat: { flexBasis: 0 },
   card: { gap: space.medium, padding: space.large, borderRadius: radius.card },
   field: { minHeight: 52, paddingHorizontal: space.large, borderRadius: radius.small, fontSize: 17 },
   avatar: { alignItems: 'center', justifyContent: 'center' },

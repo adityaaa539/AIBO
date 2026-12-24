@@ -112,12 +112,12 @@ export default function WalkScreen() {
           <Stat hero label="Distance" value={formatDistance(track.distanceMeters)} />
         </Row>
         <Row>
-          <Stat label="Time" value={formatDuration(duration)} />
-          <Stat label={`Average ${average.label.toLowerCase()}`} value={average.value} />
+          <Stat even label="Time" value={formatDuration(duration)} />
+          <Stat even label={`Average ${average.label.toLowerCase()}`} value={average.value} />
         </Row>
         <Row>
-          <Stat label="Climb, about" value={formatClimb(track.climbMeters)} />
-          {isOnFoot(sport) && <Stat label="Steps" value={stepText?.value ?? '–'} />}
+          <Stat even label="Climb, about" value={formatClimb(track.climbMeters)} />
+          {isOnFoot(sport) && <Stat even label="Steps" value={stepText?.value ?? '–'} />}
         </Row>
         {stepText && <Body>{stepText.note}</Body>}
         {shared === 'yes' && <Body>Friends see this, without its start and end.</Body>}
