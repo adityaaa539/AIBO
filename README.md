@@ -1,13 +1,13 @@
 # AIBO
 
-An Android app that records walks and jogs: route, distance, time, pace and steps. It also suggests
-loops to walk. Your walks stay on your phone unless you share one with friends. An account is optional
+An Android app that records walks, runs, rides and hikes: route, distance, time, pace or speed, climb and
+steps. It also suggests loops to walk. Your activities stay on your phone unless you share one with friends. An account is optional
 and only needed for friends. A small server is used only to find loops.
 
 **Status:** Stage 1 (Track) and Stage 2 (Suggest) are written and their automated tests pass. The
 outdoor tests [below](#outdoor-tests) still have to be done on a real phone. Stage 3
 (Social) is written too. Google sign-in works on a real phone; friends, sharing and the leaderboard still
-have to be tried with two people.
+have to be tried with two people. Since 0.8.0 it records four sports and exports GPX files.
 
 What is done, open and next: **[PROJECT_STATUS.md](PROJECT_STATUS.md)** · Where it is going:
 [vision](docs/PROJECT_VISION.md), [roadmap](docs/DEVELOPMENT_ROADMAP.md)
@@ -68,6 +68,13 @@ installation. It needs a 64-bit ARM phone, which nearly all current phones are.
 
 The release version runs without the laptop, so use it outdoors. `npm run android` installs a
 development version that loads its code from the laptop and does not work away from it.
+
+To try recording without going outside, start the development version with an invented route around a park in Berlin.
+It moves in real time at the speed of the chosen sport. A release cannot do this. In PowerShell:
+
+```powershell
+$env:EXPO_PUBLIC_SIMULATE = "1"; npm run android
+```
 
 ### On the phone, before the first walk
 
@@ -149,6 +156,8 @@ flowchart TD
   UI --> WalkSteps["loadWalkSteps"]
   UI --> Repo["WalkRepository"]
   UI --> Domain["Distance, pace, time<br/>src/domain"]
+  UI --> Export["GPX export<br/>src/export"]
+  Export --> Share["Android share menu"]
   Session --> Recorder["LocationRecorder"]
   Session --> Repo
   UI --> Meter["StepMeter<br/>live, during a walk"]
@@ -174,13 +183,16 @@ place that picks the implementations.
 - **Raw points are kept.** Every GPS point is stored with its accuracy. Distance is calculated from
   them, so better filter rules also improve old walks. The rules are in `src/domain/config.ts`;
   increase `TRACK_RULES_VERSION` when you change them.
-- **Distance filter.** Ignores points less accurate than 25 m, jumps faster than 25 km/h and
-  movements under 8 m. Pauses and gaps over one minute are not joined by a line.
+- **Distance filter.** Ignores points less accurate than 25 m, movements under 8 m, and jumps faster than the sport allows:
+  25 km/h for walks and hikes, 35 for runs, 100 for rides. Pauses and gaps over one minute are not joined by a line.
+- **While recording** only new points are calculated (`createTracker` in `src/domain/track.ts`), so long activities stay fast.
+- **Climb** averages the heights over a minute and counts only rises of 10 m or more (`src/domain/climb.ts`). If the phone
+  gives too few good heights, it is unknown.
 - **Interrupted walks.** Points are saved as they arrive. If Android closes the app, you can resume,
   finish or discard the walk when you open it again.
 - **Suggestions.** The server measures loops: parks, main roads, lighting. The phone ranks them in
   `src/suggest/rank.ts`, so switching between Morning and Evening needs no new request.
-- **Sharing.** `src/domain/share.ts` decides what others get: the date, rounded distance and time, and the
+- **Sharing.** `src/domain/share.ts` decides what others get: the sport, the date, rounded distance and time, and the
   route without its ends. The preview shows this same data, and nothing else is sent. The hidden circles
   are saved on the phone and used again, because a new circle for each walk would give the place away.
 - **Database changes** go at the end of the list in `src/storage/migrations.ts`.
@@ -218,7 +230,13 @@ place that picks the implementations.
   recording does not continue by itself.
 - With the screen off, the phone hands over points about once a minute. If Android closes the app,
   the last minute or so can be lost.
-- Movement faster than 25 km/h is not counted, so cycling and driving are not supported.
+- Climb is an estimate and can be tens of metres off. Phones measure height much less precisely than position.
+- The heights in an exported file count from a mathematical earth shape (WGS 84), as the phone delivers them. They can
+  differ from the height above sea level by tens of metres.
+- An exported file contains the exact route with start and end. AIBO cannot read it back in yet.
+- The GPS status is only up to date while the app is open. There is no warning while the screen is off.
+- Friends who still use version 0.7.0 or older see every shared activity as a walk.
+- Rides do not count for the weekly distance with friends.
 - Everyone using the server shares about 250 searches a day and 6 a minute. These are the free limits
   of the routing service, which also has no uptime guarantee.
 - Lighting is often missing in OpenStreetMap, for example for over 95% of streets in central Delhi and
@@ -236,6 +254,10 @@ Fill this in after testing the release version.
 | Phone and Android version | | OnePlus 13s, Android 17 |
 | Walk 20 minutes with the screen off | Whole route visible afterwards | |
 | Walk a route of known length | Distance within 5% | |
+| Ride a route of known length | Distance within 5% | |
+| Walk on flat ground, then up a known hill | Note the climb shown | |
+| Switch location off and on during a walk | The Record tab says so | |
+| Export an activity and open it in another app | Same route, date and sport | |
 | Count 500 steps by hand during a walk, read the app 10 minutes later | Note the difference | |
 | Compare the live step count with the same 500 steps | Note the difference | |
 | Force-stop the app during a walk, open it again | Walk can be resumed or finished | |

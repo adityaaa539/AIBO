@@ -9,12 +9,12 @@ Checked on 2026-12-24. How sure each statement is:
 
 Nothing here describes how Strava works inside.
 
-| Area | Strava | AIBO 0.6.0 | Our direction |
+| Area | Strava | AIBO 0.8.0 | Our direction |
 | --- | --- | --- | --- |
 | Main navigation | Home, Maps, Workout, Groups, You [O] | Home, Maps, Record, Friends, You | Same structure, Record stands out |
-| Recording | Free, many sports [S, G] | Walks and jogs, offline, no account | More sports, clear GPS quality |
+| Recording | Free, many sports [S, G] | Walk, run, ride and hike, offline, no account, GPS quality shown | More sports |
 | Routes | Suggestions, building and offline maps for subscribers [S, O] | Loops from where you are, free, with reasons | Save and build routes |
-| Progress | 12-week chart for everyone [O], goals and training load for subscribers [S] | 12-week chart, each week can be tapped | Records, trends, goals, free |
+| Progress | 12-week chart for everyone [O], goals and training load for subscribers [S] | 12-week chart, for all sports or one | Records, trends, goals, free |
 | Workouts | Strength series, mostly locked [O] | None | Not before phase 6, needs expert content |
 | Social | Followers, kudos, comments, groups [O, G] | Friends, sharing with preview, weekly leaderboard | Feed, kudos, comments |
 | Segments | Full leaderboards for subscribers [S] | None | Only after legal advice |

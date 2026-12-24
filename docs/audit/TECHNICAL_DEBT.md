@@ -6,6 +6,9 @@ reports or automatic builds). T18 is solved.
 **Version 0.7.0** with its SQL file: T7 is fixed. T10 is solved for profiles, friendships and shared walks. T17 is partly
 solved: names can no longer be read through blocking, tokens are still stored without extra encryption.
 
+**Version 0.8.0** with its SQL file: T2, T3, T5, T9 and the missing values (first T19) are solved. Of T3, a backup is still
+missing. T2 works while the app is open; there is no warning with the screen off. T15 waits for outdoor recordings.
+
 Sorted by importance. **Confirmed** means reproduced by running it, **simulated** means artificial data, **read**
 means seen in the code. Effort: S small, M medium, L large.
 

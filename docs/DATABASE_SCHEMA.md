@@ -1,13 +1,13 @@
 # Database design
 
-**The first table and phase 1 describe what exists. Phases 2 and later are a proposal and have not been applied.** Each change
+**The first table and phases 1 and 2 describe what exists. Phases 3 and later are a proposal and have not been applied.** Each change
 becomes its own migration file with tests, which the owner runs in Supabase.
 
 ## Today
 
 | Where | Tables |
 | --- | --- |
-| Phone (SQLite, version 3) | `walks`, `segments` (stretches between pauses), `points` (time, place, accuracy, and since 0.6.0 altitude, its accuracy, speed), `hidden_places` |
+| Phone (SQLite, version 4) | `walks` (with `sport` since 0.8.0), `segments` (stretches between pauses), `points` (time, place, accuracy, and since 0.6.0 altitude, its accuracy, speed), `hidden_places` |
 | Supabase (Postgres) | `profiles`, `invites`, `friendships`, `blocks`, `shared_walks`, `weekly_distances` |
 
 ## Principles
@@ -22,7 +22,6 @@ becomes its own migration file with tests, which the owner runs in Supabase.
 
 | Phase | Change |
 | --- | --- |
-| 2 | `walks.sport` (default `walk`) |
 | 3 | `walks.name`, `walks.notes`, new table `outbox` for what still has to be sent |
 | 5 | `goals`, `achievements` |
 
@@ -40,11 +39,19 @@ Online since 2026-12-24 (`20261224000000_profiles.sql`).
 | `shared_walks`, `friendships` | `created_at`. For walks the app cannot read it, because it would show the time of day. |
 | `shared_walks`, `weekly_distances` | Checks against impossible values (T7) |
 
+### Phase 2: sports
+
+`20261224120000_sports.sql`, to be run before installing 0.8.0.
+
+| Table | Added |
+| --- | --- |
+| `shared_walks` | `sport`: walk, run, ride or hike. Existing rows, and what 0.7.0 shares, are walks. |
+
 ### Phase 3: activities and pictures
 
 | Table | Main columns | Notes |
 | --- | --- | --- |
-| `shared_walks` | add `sport`, `name`, `notes`, `elevation_m`, `preview` (short encoded line), `visibility` | Existing rows keep today's meaning: friends |
+| `shared_walks` | add `name`, `notes`, `elevation_m`, `preview` (short encoded line), `visibility` | Existing rows keep today's meaning: friends |
 | `activity_photos` | `id`, `activity`, `owner`, `path`, `position` | Files in a private storage bucket, location data removed on the phone |
 
 ### Phase 4: social

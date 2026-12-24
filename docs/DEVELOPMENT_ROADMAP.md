@@ -17,9 +17,9 @@ and the owner's approval.
 | Profile with user name and preferred sports, stricter database (T7, T10) | Done in 0.7.0 |
 | Crash reports without locations | Open. Needs a service and the owner's approval, at the latest before phase 7 |
 
-## Phase 2: Activity engine
+## Phase 2: Activity engine (built in 0.8.0, outdoor tests open)
 
-Plan, waiting for approval: [PLAN-PHASE-2.md](PLAN-PHASE-2.md).
+Plan and results: [PLAN-PHASE-2.md](PLAN-PHASE-2.md). Only tuning the filter (T15) is left.
 
 Sports with their own rules (T9), GPS warning and quality (T2), current pace and speed, elevation gain, faster
 recording for long activities (T5), filter tuned with real walks (T15), simulation mode, GPX export (T3).

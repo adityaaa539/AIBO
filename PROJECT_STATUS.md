@@ -1,8 +1,8 @@
 # Project status
 
-Last checked against the code: **2026-12-24**, version **0.7.0** (version code 9). Where AIBO is going:
-[PROJECT_VISION.md](docs/PROJECT_VISION.md). The database online matches
-this version. 0.6.0 works with it too.
+Last checked against the code: **2026-12-24**, version **0.8.0** (version code 10). Where AIBO is going:
+[PROJECT_VISION.md](docs/PROJECT_VISION.md). **The database online still
+needs `20261224120000_sports.sql`.** Until then 0.8.0 can record, but not share or show shared activities. 0.7.0 works before and after it.
 
 Read this file before changing anything, and update it in the same commit as the change. How to build and
 run is in [README.md](README.md). Why things are the way they are is in [docs/](docs/).
@@ -24,9 +24,9 @@ GitHub runs the same checks after every push (`.github/workflows/checks.yml`).
 
 | Checks | Command | Last result |
 | --- | --- | --- |
-| App | `npm test`, `npm run typecheck`, `npm run lint` | 280 tests pass, no errors |
+| App | `npm test`, `npm run typecheck`, `npm run lint` | 351 tests pass, no errors |
 | Loop server | in `server`: `npm test`, `npm run typecheck` | 37 tests pass, no errors |
-| Database rules | in `supabase`: `npm test`, `npm run typecheck` | 46 tests pass, no errors |
+| Database rules | in `supabase`: `npm test`, `npm run typecheck` | 50 tests pass, no errors |
 
 ## Completed features
 
@@ -34,46 +34,54 @@ GitHub runs the same checks after every push (`.github/workflows/checks.yml`).
 
 | Feature | Where | On a phone |
 | --- | --- | --- |
-| Record, pause, resume and finish a walk, also with the screen off | `src/recording` | Not yet outdoors |
+| Record, pause, resume and finish an activity, also with the screen off | `src/recording` | Not yet outdoors |
 | Pick up a walk after Android closed the app | `src/recording/walkSession.ts` | Not yet |
 | Distance, pace and time from raw GPS points | `src/domain` | Not yet outdoors |
+| Walk, run, ride and hike with their own rules | `src/domain/sports.ts`, `src/domain/config.ts` | New in 0.8.0 |
+| GPS status while the app is open | `src/domain/gps.ts`, `src/ui/GpsMeter.tsx` | New in 0.8.0 |
+| Current pace or speed, estimated climb | `src/domain/track.ts`, `src/domain/climb.ts` | New in 0.8.0 |
+| Export one or all activities as GPX | `src/export` | New in 0.8.0 |
+| Invented route for development builds | `src/recording/simulatedRecorder.ts` | Tests only, never on a phone |
 | Steps of a walk from Health Connect | `src/steps/walkSteps.ts` | Not yet outdoors |
 | Step meter: today's steps, live estimate during a walk | `src/steps/stepMeter.ts`, `src/ui/StepMeter.tsx` | No report yet |
 | Dark design with AIBO name, icons and app icon | `src/ui/theme.ts`, `src/ui/components.tsx`, `src/ui/Icon.tsx` | New in 0.6.0, no report yet |
 | Home: unfinished walk, this week, steps today, last 5 walks with route drawing | `src/app/(tabs)/index.tsx` | New in 0.6.0 |
-| You: 12 weeks with chart, all walks, way to Settings | `src/app/(tabs)/you.tsx`, `src/ui/WeekChart.tsx` | New in 0.6.0 |
+| You: 12 weeks with chart for all sports or one, all activities, way to Settings | `src/app/(tabs)/you.tsx`, `src/ui/WeekChart.tsx` | New in 0.6.0 |
 | Walk page with map, delete one or all walks | `src/app` | Worked in 0.2.0, new look in 0.6.0 |
 | Loop suggestions for morning and evening | `src/suggest`, `server` | Screens looked fine in 0.2.0. No loop walked yet. |
 | Google sign-in | `modules/google-sign-in`, `src/social` | **Works** (0.4.0) |
 | Display name, sign out, delete account | `src/social/account.ts` | No report yet |
 | Profile: username and preferred sports, seen by friends | `src/app/profile.tsx` | New in 0.7.0 |
 | Friends: invite codes, remove, block, unblock | `src/ui/FriendsHome.tsx` | Not yet with two people |
-| Share a walk with preview, start and end hidden, stop sharing | `src/domain/share.ts`, `src/app/share`, `src/app/shared` | Not yet with two people |
+| Share an activity with its sport and a preview, start and end hidden, stop sharing | `src/domain/share.ts`, `src/app/share`, `src/app/shared` | Not yet with two people |
 | Weekly leaderboard, only for those who join | `src/ui/Leaderboard.tsx`, `src/social/week.ts` | Not yet with two people |
 | Release builds signed with AIBO's own key | `plugins/withReleaseSigning.js` | Installed (0.4.0) |
 
 ## Incomplete features
 
 - **Goals and records.** Weekly totals exist since 0.6.0, the rest is planned for phase 5.
-- **Altitude and speed** are saved for each point since 0.6.0, but not shown yet.
+- **Distance filter:** its values come from artificial data and still have to be tuned with real recordings (T15).
+- **Backup:** activities can be exported, but AIBO cannot read the file back in.
 - **iOS:** never built or tested. Steps and Google sign-in have no iOS version.
 - **Google Play:** no store listing, privacy policy or web page for account deletion. The last two are
   required for apps with accounts.
 
 ## Known bugs
 
-Found in the audit of 2026-12-24, **not fixed yet**. All details: [TECHNICAL_DEBT.md](docs/audit/TECHNICAL_DEBT.md).
+**Not fixed yet.** All details: [TECHNICAL_DEBT.md](docs/audit/TECHNICAL_DEBT.md).
 
 | ID | Bug | Evidence |
 | --- | --- | --- |
-| T2 | No warning when GPS is lost or location is switched off during a walk | Seen in the code |
-| T19 | When the phone has no height, speed or accuracy, a point is saved with 0 instead of "missing". A point without accuracy then counts as perfectly accurate. | Read in the library's code |
 | T12 | A shared walk older than the latest 50 cannot be stopped alone if it was deleted "here only" | Seen in the code |
 
 Limits that are not bugs are listed in the README under "Known limits".
 
 | Fixed in | Bug | Cause | Fix |
 | --- | --- | --- | --- |
+| 0.8.0 | Nothing showed that GPS was lost or location switched off (T2) | The state was not known to the app | A GPS line on the Record tab, while the app is open |
+| 0.8.0 | Missing height, speed or accuracy was saved as 0, so a point without accuracy counted as perfect (T19) | expo-location reports missing values as 0 | They are saved as missing. Recordings since 0.6.0 are corrected by the phone's database version 4. |
+| 0.8.0 | Every new point loaded and calculated the whole recording again (T5) | Simple first version | Only new points are added |
+| 0.8.0 | Rides lost about a fifth of their distance (T9) | One speed limit of 25 km/h for everything | A limit for each sport |
 | 0.7.0 with its SQL file | A modified app could share impossible walks, fill the database, or read a name by blocking a known id (T7, part of T17) | Few checks in the database | Checks for date, speed, route and week, about 10 MB of routes for each person, blocking only for friends |
 | 0.6.0 | A walk could be shared twice, and "Stop sharing" then left a copy that friends still saw (T1) | A new server id for every try, and "could not check" looked like "not shared" | One fixed id for each walk. If it cannot be checked, the page says so and offers no sharing. Extra copies from before must be removed once on the Friends tab. |
 | 0.6.0 | Lists and the walk page stayed blank if loading failed (T6) | The error was only logged | A message with "Try again" |
@@ -92,6 +100,7 @@ Screens (src/app, src/ui)
    +-- WalkSession, LocationRecorder    expo-location, foreground service
    +-- WalkRepository                   SQLite on the phone
    +-- StepSource, StepMeter            Health Connect, phone step sensor
+   +-- FileSharer                       GPX export, Android share menu
    +-- RouteSuggester                   server/ on Vercel --> HeiGIT
    +-- Account, FriendsBackend,
        SharingBackend                   Supabase (Mumbai), Google sign-in
@@ -120,6 +129,7 @@ Never edit a migration that has been released. Add a new one.
 | 1 | 0.1.0 | `walks`, `segments`, `points` |
 | 2 | 0.5.0 | `walks.share_id`, new table `hidden_places` |
 | 3 | 0.6.0 | `points.altitude`, `points.altitude_accuracy`, `points.speed` |
+| 4 | 0.8.0 | `walks.sport`, old ones are walks. Zeros that meant "missing" become empty. |
 
 **On Supabase** (`supabase/migrations`)
 
@@ -127,6 +137,7 @@ Never edit a migration that has been released. Add a new one.
 | --- | --- | --- |
 | `20261223000000_social.sql` | 2026-12-23 | `profiles`, `invites`, `friendships`, `blocks`, `shared_walks`, `weekly_distances`, access rules, four functions |
 | `20261224000000_profiles.sql` | 2026-12-24 | `profiles.username`, `profiles.sports`, `created_at` on `profiles`, `friendships` and `shared_walks`, checks of shared walks and weeks |
+| `20261224120000_sports.sql` | **Not yet** | `shared_walks.sport`, `walk` for everything shared before |
 
 The app cannot read `created_at` of walks and profiles: it would tell friends at what time of day someone shared.
 
@@ -138,22 +149,23 @@ too, but they were only tested in the test database.
 
 **Development**
 
-1. Phase 2, once the owner approves the [plan](docs/PLAN-PHASE-2.md).
+1. Tune the distance filter with real recordings, as 0.8.1 (step 9 of the [plan](docs/PLAN-PHASE-2.md)).
 2. Read the dark map outdoors in sunlight. Parks stand out less than in the old light style.
 3. Fix what the outdoor tests and the test with two people show.
 
 **For the owner**
 
-1. Install 0.7.0 and try **You → Edit profile**.
-2. Do the [outdoor tests](README.md#outdoor-tests) on the OnePlus 13s. Distances and the leaderboard depend on them.
+1. Run `20261224120000_sports.sql` in Supabase, then install 0.8.0.
+2. Do the [outdoor tests](README.md#outdoor-tests) on the OnePlus 13s, ideally one walk and one ride of known length.
 3. Try friends, sharing and the leaderboard with a second person.
 4. Keep the signing key (`aibo-signing-key.zip`) safe. It is needed for every update and is not in this repository.
 5. If Friends stops loading after a quiet week, start the paused project again in the Supabase dashboard.
 
 ## Next development phase
 
-**Phase 1 of [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), "Foundation", is complete** (0.6.0 and 0.7.0). Email sign-up was left out: the owner chose Google only for now. Next is phase 2,
-the activity engine, after the owner's approval.
+**Phase 1 of [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), "Foundation", is complete** (0.6.0 and 0.7.0). Email sign-up was left out: the owner chose Google only for now.
+**Phase 2, "Activity engine", is built** (0.8.0) except tuning the filter, which needs outdoor recordings. Next is phase 3,
+"Core product", after a plan and the owner's approval.
 
 Planning: [requirements](docs/PRODUCT_REQUIREMENTS.md) · [architecture](docs/SYSTEM_ARCHITECTURE.md) ·
 [database](docs/DATABASE_SCHEMA.md) · [API](docs/API_SPECIFICATION.md) ·

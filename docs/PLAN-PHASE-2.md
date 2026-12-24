@@ -1,6 +1,7 @@
 # Phase 2 plan: Activity engine
 
-Status: **waiting for approval**, 2026-12-24. Nothing of this is built. It follows
+Status: **approved 2026-12-24 with the recommended decisions. Steps 1 to 8 are built** (AIBO 0.8.0). Step 9 waits for
+outdoor recordings. It follows
 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md); T numbers are from [TECHNICAL_DEBT.md](audit/TECHNICAL_DEBT.md).
 
 ## What you will see
@@ -68,6 +69,18 @@ Each step starts with failing tests and ends with a commit.
 - Version 0.7.0 keeps working with the changed database.
 
 Outdoors, the goal stays a distance within 5%. **That can only be confirmed by you.**
+
+## Checked
+
+| Goal | Result |
+| --- | --- |
+| Six hours as fast as a short recording | 0.17 ms for a new point after six hours, 0.10 ms after six minutes. Before: 37 ms. Measured on a computer. |
+| Ride at 30 km/h within 3% | Yes, simulated |
+| Old distances unchanged | The same for 300 random recordings, old against new calculation |
+| Flat hour under 50 m of climb | Yes, simulated. Missing heights show as unknown. |
+| Exported file can be read back | Yes, in a test and with a second program (gpxpy) |
+| 0.7.0 works with the changed database | Its way of sharing and reading is tested against the new rules. Not tried online. |
+| Distance outdoors within 5% | **Open** |
 
 ## What you do by hand
 

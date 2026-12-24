@@ -23,11 +23,13 @@ Phases: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 | --- | --- | --- |
 | Live route, distance, time, average pace, pause, resume, finish | Works | – |
 | Screen off, recovery after interruption, offline | Works | – |
-| Filter for inaccurate, repeated and jumping points, Haversine distance | Works for walking | 2, tune by sport |
-| Altitude and speed of each point | Saved since 0.6.0, not shown yet | 2 |
-| Run, ride, hike, other sports | Open. Only walking and jogging, up to 25 km/h. | 2 |
-| Current pace, speed, elevation gain, GPS quality and warning | Open | 2 |
-| Simulation for development | Partly: only in tests | 2 |
+| Filter for inaccurate, repeated and jumping points, Haversine distance | Works, with a speed limit for each sport. Not tuned outdoors yet. | 2, step 9 |
+| Altitude and speed of each point | Saved since 0.6.0. Used for the climb and in the export. | – |
+| Run, ride, hike | Works since 0.8.0 | – |
+| Other sports | Open | Later |
+| Current pace, speed, elevation gain, GPS quality | Works since 0.8.0 | – |
+| GPS warning | Partly: only while the app is open | Later |
+| Simulation for development | Works since 0.8.0, not part of a release | – |
 | Upload when the connection returns | Open. Sharing works only while online. | 3 |
 
 ## C. Activity page
@@ -36,7 +38,8 @@ Phases: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 | --- | --- | --- |
 | Map, distance, time, pace, steps, date, delete | Works | – |
 | Name, notes, visibility | Partly: share or not | 3 |
-| Speed, elevation profile, splits, pace and speed charts | Open | 3 |
+| Average speed for rides, climb | Works since 0.8.0 | – |
+| Elevation profile, splits, pace and speed charts | Open | 3 |
 | Calories as an estimate | Open. Needs weight, otherwise it stays unknown. | 5 |
 | Photos | Open. Location data must be removed from each picture. | 3 |
 | Weather | Open. Needs a service, and sends a rounded place to it. | 6 |
@@ -71,7 +74,7 @@ Phases: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 | Requirement | State | Phase |
 | --- | --- | --- |
-| Distance, time and number of walks for each of 12 weeks, with a chart | Works since 0.6.0 | – |
+| Distance, time and number of walks for each of 12 weeks, with a chart | Works since 0.6.0, for one sport since 0.8.0 | – |
 | Months, years, trends, records, goals, elevation, consistency | Open | 5 |
 
 ## H. Challenges
@@ -83,7 +86,7 @@ Phases: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
 ## Not in the prompt, but needed
 
-- **Export and backup.** Today a lost phone loses everything. Export in phase 2, optional backup in phase 3.
+- **Export and backup.** Export as GPX works since 0.8.0. AIBO cannot read the file back in yet, and there is no backup: phase 3.
 - **Release on Google Play:** privacy policy, page for account deletion, declarations for health and location data.
 - **Subscription page:** only when there is something to sell. Vercel's free plan does not allow commercial use.
 
