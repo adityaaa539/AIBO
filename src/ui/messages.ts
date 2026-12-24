@@ -45,6 +45,29 @@ export function confirmDelete(title: string, message: string, onConfirm: () => P
   ]);
 }
 
+/** Says what is in the file before it is made. `run` returns how many activities were exported. */
+export function confirmExport(what: string, run: () => Promise<number>) {
+  Alert.alert(
+    `Export ${what}?`,
+    'The GPX file contains the exact route with start and end, and the times. Whoever gets it can see where you live, if you started there. You choose where it goes next.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Export',
+        onPress: () => {
+          run().then(
+            (count) => count === 0 && Alert.alert('Nothing to export', 'Record an activity first.'),
+            (error: unknown) => {
+              console.warn('Export failed', error);
+              Alert.alert('Not exported', 'Check that your phone has free storage, and try again.');
+            },
+          );
+        },
+      },
+    ],
+  );
+}
+
 export const ACCOUNT_PROBLEMS: Record<AccountProblem, string> = {
   offline: 'No answer. Check your internet connection and try again.',
   failed: 'That did not work. Please try again later.',

@@ -75,6 +75,8 @@ const phone = {
   sources: [] as string[],
   liveAccess: 'granted' as LiveStepsAccess,
   takeStep: (_reading: number) => {},
+  files: [] as { name: string; text: string }[],
+  isFull: false,
 };
 const TOKEN: GoogleResult = { kind: 'token', idToken: 'token', nonce: 'nonce' };
 /** The account server and the Google window. */
@@ -125,7 +127,7 @@ const walkPoints = () => Array.from({ length: 25 }, (_, i) => at(i * 3, (i * 100
 
 beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  Object.assign(phone, { problem: null, switchedOn: true, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
+  Object.assign(phone, { problem: null, switchedOn: true, files: [], isFull: false, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
   Object.assign(online, { reachable: true, userId: null, profile: null, google: TOKEN, friends: [], blocked: [], walks: [], week: [] });
   clock = 0;
   const repository = await openWalkRepository(openTestDatabase());
@@ -158,6 +160,15 @@ beforeEach(async () => {
     placeFinder: { find },
     suggester: { suggest },
     chosenLoop: createChosenLoop(),
+    files: {
+      share: async (name, write) => {
+        if (phone.isFull) throw new Error('disk is full');
+        let text = '';
+        await write(async (part) => void (text += part));
+        phone.files.push({ name, text });
+      },
+      clear: async () => void (phone.files = []),
+    },
     friends: {
       listPeople: () => answer(() => ({ friends: [...online.friends], blocked: [...online.blocked] })),
       createInvite: () => answer(() => 'ABCDEFGHJK'),
@@ -452,6 +463,54 @@ test('shows a readable message when storage cannot be opened', async () => {
   await open();
   expect(await screen.findByText(/disk is full/)).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+});
+
+describe('export', () => {
+  test('one activity, after saying that the file has the exact start and end', async () => {
+    await open(`/walk/${await saveWalk('run')}`);
+    await press('Export GPX file');
+    expect(phone.files).toEqual([]);
+    expect(jest.mocked(Alert.alert).mock.lastCall?.[1]).toMatch(/exact route with start and end/);
+    await confirmAlert('Export');
+    expect(phone.files.map(({ name }) => name)).toEqual([expect.stringMatching(/^aibo-run-.*\.gpx$/)]);
+  });
+
+  test('all activities, from the settings', async () => {
+    await saveWalk();
+    await saveLongWalk();
+    await open('/settings');
+    await press('Export all activities');
+    await confirmAlert('Export');
+    expect(phone.files[0].text.match(/<trk>/g)).toHaveLength(2);
+  });
+
+  test('says when there is nothing to export, and when it did not work', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await open('/settings');
+    await press('Export all activities');
+    await confirmAlert('Export');
+    expect(jest.mocked(Alert.alert).mock.lastCall?.[0]).toBe('Nothing to export');
+    await saveWalk();
+    phone.isFull = true;
+    await press('Export all activities');
+    await confirmAlert('Export');
+    expect(jest.mocked(Alert.alert).mock.lastCall?.[0]).toBe('Not exported');
+  });
+
+  test('deleting an activity or everything also deletes exported files', async () => {
+    const id = await saveWalk();
+    await saveWalk();
+    phone.files = [{ name: 'old.gpx', text: '' }];
+    await open(`/walk/${id}`);
+    await press('Delete walk');
+    await confirmAlert();
+    expect(phone.files).toEqual([]);
+    phone.files = [{ name: 'old.gpx', text: '' }];
+    await open('/settings');
+    await press('Delete all activities');
+    await confirmAlert();
+    expect(phone.files).toEqual([]);
+  });
 });
 
 describe('home', () => {

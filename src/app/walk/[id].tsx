@@ -2,25 +2,27 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
+import { nameByTime } from '@/domain/calendar';
 import { activeDurationMs, describePace, formatClimb, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import { isOnFoot } from '@/domain/sports';
 import { computeTrack } from '@/domain/track';
+import { exportActivities } from '@/export/exportActivities';
 import { MapView } from '@/map/MapView';
 import type { StepResult } from '@/steps/types';
 import { loadWalkSteps } from '@/steps/walkSteps';
 import type { Walk } from '@/storage/types';
 import { attempt } from '@/social/attempt';
 import { Body, Button, LoadProblem, Row, Stat } from '@/ui/components';
-import { formatWhen, nameByTime } from '@/ui/dates';
+import { formatWhen } from '@/ui/dates';
 import { deleteWithShared } from '@/ui/deleteShared';
 import { useLoadOnShow } from '@/ui/hooks';
-import { ACCOUNT_PROBLEMS, confirmDelete, describeSteps } from '@/ui/messages';
+import { ACCOUNT_PROBLEMS, confirmDelete, confirmExport, describeSteps } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
 import { radius, space, useTheme } from '@/ui/theme';
 
 export default function WalkScreen() {
   const theme = useTheme();
-  const { repository, steps: source, account, sharing } = useServices();
+  const { repository, steps: source, account, sharing, files } = useServices();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const [walk, setWalk] = useState<Walk | null>(null);
   const [missing, setMissing] = useState(false);
@@ -64,6 +66,7 @@ export default function WalkScreen() {
   const { shareId, sport } = walk;
   const average = describePace(sport, paceSecondsPerKm(track.distanceMeters, duration));
   const deleteHere = async () => {
+    await files.clear();
     await repository.delete(id);
     if (router.canGoBack()) router.back();
     else router.replace('/');
@@ -134,6 +137,13 @@ export default function WalkScreen() {
               onPress={() => router.push({ pathname: '/share/[id]', params: { id: String(id) } })}
             />
           )}
+        </Row>
+        <Row>
+          <Button
+            label="Export GPX file"
+            kind="plain"
+            onPress={() => confirmExport(`this ${sport}`, () => exportActivities({ repository, sharer: files }, id))}
+          />
         </Row>
         <Row>
           <Button label={`Delete ${sport}`} kind="danger" onPress={remove} />

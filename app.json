@@ -38,14 +38,14 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "AIBO uses your location to record the route of your walk.",
+          "locationWhenInUsePermission": "AIBO uses your location to record your route.",
           "isAndroidForegroundServiceEnabled": true,
           "isAndroidBackgroundLocationEnabled": false
         }
       ],
       [
         "expo-sensors",
-        { "motionPermission": "AIBO counts your steps while you record a walk." }
+        { "motionPermission": "AIBO counts your steps while you record an activity on foot." }
       ],
       "@maplibre/maplibre-react-native",
       "react-native-health-connect",

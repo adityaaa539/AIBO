@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet } from 'react-native';
 
+import { exportActivities } from '@/export/exportActivities';
 import type { StepAccess } from '@/steps/types';
 import type { AccountState } from '@/social/account';
 import { SocialError } from '@/social/types';
 import { Body, Button, Card, Row } from '@/ui/components';
 import { deleteWithShared } from '@/ui/deleteShared';
 import { useAccount, useOnShow, useSession } from '@/ui/hooks';
-import { ACCOUNT_PROBLEMS, confirmDelete, STEP_ACCESS_NOTES } from '@/ui/messages';
+import { ACCOUNT_PROBLEMS, confirmDelete, confirmExport, STEP_ACCESS_NOTES } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
 
 const REMOVED_FOR_FRIENDS = 'Friends will no longer see what you shared.';
@@ -21,7 +22,7 @@ const SHARED_NOTES: Record<AccountState['kind'], string> = {
 };
 
 export default function SettingsScreen() {
-  const { repository, steps, account, sharing } = useServices();
+  const { repository, steps, account, sharing, files } = useServices();
   const accountState = useAccount();
   const isSignedIn = accountState.kind !== 'checking' && accountState.kind !== 'signed-out';
   const { phase } = useSession();
@@ -48,7 +49,11 @@ export default function SettingsScreen() {
     confirmDelete(
       'Delete all activities?',
       `All routes, times and steps will be deleted from this phone. ${SHARED_NOTES[accountState.kind]} This cannot be undone.`,
-      () => deleteWithShared(unshareAll, repository.deleteAll),
+      () =>
+        deleteWithShared(unshareAll, async () => {
+          await files.clear();
+          await repository.deleteAll();
+        }),
     );
 
   const signOut = async () => {
@@ -111,9 +116,25 @@ export default function SettingsScreen() {
         </Card>
       )}
 
+      <Card title="Your data">
+        <Body>
+          Your activities are only on this phone and are not backed up. Export them to keep a copy.
+          Other fitness apps can open the file, but AIBO cannot read it back in yet.
+        </Body>
+        <Row>
+          <Button
+            label="Export all activities"
+            kind="plain"
+            onPress={() =>
+              confirmExport('all activities', () => exportActivities({ repository, sharer: files }, 'all'))
+            }
+          />
+        </Row>
+      </Card>
+
       <Card title="Privacy">
         <Body>
-          Your activities and steps stay on this phone and are not backed up. To draw the map, the app
+          Your activities and steps stay on this phone, unless you share or export them. To draw the map, the app
           asks OpenFreeMap for the area you are looking at. When you search for loops, your start
           point is sent, rounded to about 100 m. With an account, friends see
           only what you share, without start and end, and your weekly distance on foot if you join.

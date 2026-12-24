@@ -2,10 +2,11 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { nameByTime } from '@/domain/calendar';
 import { describePace, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import type { WalkSummary } from '@/storage/types';
 
-import { formatWhen, nameByTime } from './dates';
+import { formatWhen } from './dates';
 import { radius, space, type, useTheme } from './theme';
 
 export const TRACE_SIZE = 84;

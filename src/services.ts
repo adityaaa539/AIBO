@@ -3,6 +3,8 @@ import Storage from 'expo-sqlite/kv-store';
 
 import nativeGoogleSignIn from '../modules/google-sign-in';
 
+import { expoFileSharer } from './export/expoFileSharer';
+import type { FileSharer } from './export/types';
 import { expoPlaceFinder, type PlaceFinder } from './location/currentPlace';
 import { expoLocationRecorder, handleRecordedPoints } from './recording/expoLocationRecorder';
 import type { LocationRecorder } from './recording/types';
@@ -33,6 +35,7 @@ export interface Services {
   placeFinder: PlaceFinder;
   suggester: RouteSuggester;
   chosenLoop: ChosenLoop;
+  files: FileSharer;
   account: Account;
   friends: FriendsBackend;
   sharing: SharingBackend;
@@ -40,6 +43,8 @@ export interface Services {
 
 async function createServices(): Promise<Services> {
   const repository = await openWalkRepository(await openDatabaseAsync('walks.db'));
+  // An exported file holds exact routes, so it does not stay longer than needed.
+  expoFileSharer.clear().catch((error: unknown) => console.warn('Old exports were not deleted', error));
   const recorder = expoLocationRecorder;
   const session = createWalkSession({ repository, recorder });
   const social = createSupabaseBackend({ url: SUPABASE_URL, key: SUPABASE_KEY, storage: Storage });
@@ -52,6 +57,7 @@ async function createServices(): Promise<Services> {
     placeFinder: expoPlaceFinder,
     suggester: createServerSuggester(SUGGEST_SERVER_URL),
     chosenLoop: createChosenLoop(),
+    files: expoFileSharer,
     account: createAccount({
       backend: social,
       google: createGoogleSignIn(nativeGoogleSignIn, GOOGLE_WEB_CLIENT_ID),
