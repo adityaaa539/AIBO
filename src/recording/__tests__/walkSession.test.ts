@@ -1,4 +1,5 @@
 import { at } from '@/domain/__tests__/helpers';
+import { computeTrack } from '@/domain/track';
 import type { Sport } from '@/domain/sports';
 import { openWalkRepository } from '@/storage/sqliteWalkRepository';
 import { openTestDatabase } from '@/storage/__tests__/testDatabase';
@@ -60,7 +61,7 @@ test('records a walk with a pause', async () => {
   clock.now = 60_000;
   const id = await session.finish();
   expect(recorder.running).toBe(false);
-  expect(session.getState()).toEqual({ phase: 'idle', walk: null });
+  expect(session.getState()).toEqual({ phase: 'idle', walk: null, track: null });
   const walk = await repo.get(id!);
   expect(walk).toMatchObject({ status: 'finished', startedAt: 0, endedAt: 60_000 });
   expect(walk?.segments.map((s) => s.points.length)).toEqual([2, 1]);
@@ -126,6 +127,52 @@ test('tells listeners about changes until they unsubscribe', async () => {
   unsubscribe();
   await session.pause();
   expect(phases).toEqual(['recording']);
+});
+
+test('new points are added without reading the whole activity again', async () => {
+  const { repo, session } = await setup();
+  await session.open();
+  await session.start('walk');
+  const get = jest.spyOn(repo, 'get');
+  await session.receive([at(3, 0), at(6, 4)]);
+  await session.receive([at(12, 14), at(9, 9)]);
+  await session.receive([at(15, 20)]);
+  expect(get).not.toHaveBeenCalled();
+  const { walk, track } = session.getState();
+  expect(walk).toEqual(await repo.get(walk!.id));
+  expect(track).toEqual(computeTrack(walk!));
+  expect(track?.distanceMeters).toBeGreaterThan(0);
+});
+
+test('a late or repeated point is sorted in', async () => {
+  const { repo, session } = await setup();
+  await session.open();
+  await session.start('walk');
+  await session.receive([at(3, 0), at(12, 14)]);
+  await session.receive([at(6, 4), at(12, 14), at(15, 20)]);
+  const { walk, track } = session.getState();
+  expect(walk).toEqual(await repo.get(walk!.id));
+  expect(walk?.segments[0].points.map((p) => p.time)).toEqual([3000, 6000, 12_000, 15_000]);
+  expect(track).toEqual(computeTrack(walk!));
+});
+
+test('the track goes on after a pause and after the app was closed', async () => {
+  const { clock, session, launch } = await setup();
+  await session.open();
+  await session.start('walk');
+  await session.receive([at(3, 0), at(12, 14)]);
+  clock.now = 20_000;
+  await session.pause();
+  expect(session.getState().track?.distanceMeters).toBeCloseTo(14, 0);
+  clock.now = 30_000;
+  await session.resume();
+  await session.receive([at(33, 50), at(42, 64)]);
+  expect(session.getState().track?.distanceMeters).toBeCloseTo(28, 0);
+  const reopened = launch();
+  await reopened.open();
+  await reopened.receive([at(51, 78)]);
+  expect(reopened.getState().track).toEqual(computeTrack(reopened.getState().walk!));
+  expect(reopened.getState().track?.distanceMeters).toBeCloseTo(42, 0);
 });
 
 test('keeps points that arrive after pause but were taken before it', async () => {

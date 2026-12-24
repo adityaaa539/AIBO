@@ -59,6 +59,6 @@ test('hands over raw points with their accuracy, altitude and speed', async () =
   handleRecordedPoints(async (points) => void received.push(...points));
   const task = jest.mocked(TaskManager.defineTask).mock.calls[0][1];
   const coords = { latitude: 52, longitude: 13, accuracy: 7, altitude: 30, altitudeAccuracy: 4, speed: 1 };
-  await task({ data: { locations: [{ timestamp: 5, coords }] }, error: null } as never);
+  await task({ data: { locations: [{ timestamp: 5.4, coords }] }, error: null } as never);
   expect(received).toEqual([{ time: 5, ...coords }]);
 });

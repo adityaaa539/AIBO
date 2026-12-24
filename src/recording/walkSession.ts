@@ -1,4 +1,5 @@
 import type { Sport } from '@/domain/sports';
+import { trackRecording, type Track, type Tracker } from '@/domain/track';
 import type { GeoPoint } from '@/domain/types';
 import type { Walk, WalkRepository } from '@/storage/types';
 
@@ -18,6 +19,8 @@ export type SessionPhase =
 export interface SessionState {
   phase: SessionPhase;
   walk: Walk | null;
+  /** Route and distance so far. */
+  track: Track | null;
 }
 
 export interface WalkSession {
@@ -51,7 +54,8 @@ export function createWalkSession({
   recorder,
   now = Date.now,
 }: Dependencies): WalkSession {
-  let state: SessionState = { phase: 'loading', walk: null };
+  let state: SessionState = { phase: 'loading', walk: null, track: null };
+  let tracker: Tracker | null = null;
   const listeners = new Set<() => void>();
   /** True until a walk found in storage has been looked at with a screen open. */
   let needsReview = false;
@@ -62,8 +66,28 @@ export function createWalkSession({
     state = next;
     listeners.forEach((listener) => listener());
   };
-  const show = async (phase: SessionPhase, walkId: number) =>
-    setState({ phase, walk: await repository.get(walkId) });
+  /** Calculates everything from the start, which takes a moment for a long activity. */
+  const show = (phase: SessionPhase, walk: Walk | null) => {
+    tracker = walk && trackRecording(walk);
+    setState({ phase, walk, track: tracker && tracker.getTrack() });
+  };
+  const reload = async (phase: SessionPhase, walkId: number) => show(phase, await repository.get(walkId));
+  /** Adds points at the end, however long the activity is. False when they do not belong there. */
+  const append = (points: GeoPoint[]) => {
+    const { phase, walk } = state;
+    if (phase !== 'recording' || !walk || !tracker) return false;
+    let last = lastKnownTime(walk);
+    const added = [...points].sort((a, b) => a.time - b.time);
+    for (const { time } of added) {
+      if (time <= last) return false;
+      last = time;
+    }
+    added.forEach(tracker.add);
+    const open = walk.segments[walk.segments.length - 1];
+    const segments = [...walk.segments.slice(0, -1), { ...open, points: [...open.points, ...added] }];
+    setState({ phase, walk: { ...walk, segments }, track: tracker.getTrack() });
+    return true;
+  };
 
   // One thing at a time, so a double tap or a late point cannot interfere.
   let last: Promise<unknown> = Promise.resolve();
@@ -76,9 +100,9 @@ export function createWalkSession({
   const load = async () => {
     if (state.phase !== 'loading') return;
     const walk = await repository.findUnfinished();
-    if (!walk) return setState({ phase: 'idle', walk: null });
+    if (!walk) return show('idle', null);
     needsReview = walk.status === 'recording';
-    setState({ phase: needsReview ? 'recording' : 'paused', walk });
+    show(needsReview ? 'recording' : 'paused', walk);
   };
 
   const tryRecording = async (sport: Sport): Promise<RecorderProblem | null> => {
@@ -109,7 +133,7 @@ export function createWalkSession({
         const missing = now() - lastKnownTime(walk);
         if (missing <= INTERRUPTED_AFTER_MS && (await tryRecording(walk.sport)) === null) return;
         returnedAt = now();
-        setState({ phase: 'interrupted', walk });
+        setState({ ...state, phase: 'interrupted' });
       }),
 
     start: (sport) =>
@@ -125,7 +149,7 @@ export function createWalkSession({
           await repository.delete(id);
           return failure;
         }
-        await show('recording', id);
+        await reload('recording', id);
         return null;
       }),
 
@@ -135,7 +159,7 @@ export function createWalkSession({
         const { id } = state.walk;
         await repository.pause(id, now());
         await recorder.stop();
-        await show('paused', id);
+        await reload('paused', id);
       }),
 
     resume: () =>
@@ -147,7 +171,7 @@ export function createWalkSession({
         if (phase === 'interrupted') await repository.pause(walk.id, lastKnownTime(walk));
         await repository.resume(walk.id, now());
         returnedAt = Infinity;
-        await show('recording', walk.id);
+        await reload('recording', walk.id);
         return null;
       }),
 
@@ -159,7 +183,7 @@ export function createWalkSession({
         await recorder.stop();
         returnedAt = Infinity;
         lastFinishedId = walk.id;
-        setState({ phase: 'idle', walk: null });
+        show('idle', null);
         return walk.id;
       }),
 
@@ -170,7 +194,7 @@ export function createWalkSession({
         await recorder.stop();
         await repository.delete(walk.id);
         returnedAt = Infinity;
-        setState({ phase: 'idle', walk: null });
+        show('idle', null);
       }),
 
     receive: (points) =>
@@ -179,8 +203,9 @@ export function createWalkSession({
         const { phase, walk } = state;
         const id = walk?.id ?? lastFinishedId;
         if (id === null) return;
-        await repository.addPoints(id, points.filter((point) => point.time < returnedAt));
-        if (walk) await show(phase, id);
+        const wanted = points.filter((point) => point.time < returnedAt);
+        await repository.addPoints(id, wanted);
+        if (walk && !append(wanted)) await reload(phase, id);
       }),
   };
 }

@@ -60,7 +60,8 @@ export function handleRecordedPoints(receive: (points: GeoPoint[]) => Promise<vo
     }
     await receive(
       data.locations.map(({ timestamp, coords }) => ({
-        time: timestamp,
+        // Some phones report fractions of a millisecond.
+        time: Math.round(timestamp),
         latitude: coords.latitude,
         longitude: coords.longitude,
         accuracy: coords.accuracy,

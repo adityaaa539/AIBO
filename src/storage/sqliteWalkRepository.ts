@@ -137,11 +137,9 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
             (s) => point.time >= s.started_at && point.time <= (s.ended_at ?? Infinity),
           );
           if (owner) {
-            // Phones may report fractions of a millisecond.
-            const time = Math.round(point.time);
             rows.push([
               owner.id,
-              time,
+              point.time,
               point.latitude,
               point.longitude,
               point.accuracy,

@@ -1,7 +1,7 @@
 import type { Sport } from '../sports';
-import { computeTrack as compute } from '../track';
+import { computeTrack as compute, createTracker } from '../track';
 import type { GeoPoint, Segment } from '../types';
-import { at, driftingError } from './helpers';
+import { at, driftingError, gaussian } from './helpers';
 
 const segment = (points: GeoPoint[]): Segment => ({
   startedAt: points[0]?.time ?? 0,
@@ -136,5 +136,50 @@ describe('each sport has its own speed limit', () => {
       expect(distanceOf(ride, 'ride') / 30_000).toBeGreaterThan(0.97);
       expect(distanceOf(ride, 'ride') / 30_000).toBeLessThan(1.03);
     }
+  });
+});
+
+describe('adding points one at a time', () => {
+  /** Two hours with noise, jumps, bad readings, a silence and a pause. */
+  const messy = (seed: number): Segment[] => {
+    const next = gaussian(seed);
+    const north = driftingError(seed + 1, 5);
+    const points = Array.from({ length: 2400 }, (_, i) => {
+      const jump = next() > 2.5 ? 400 : 0;
+      return at(i * 3 + (i > 900 ? 200 : 0), i * 4.2 + north(), jump, 5 + 6 * Math.abs(next()));
+    });
+    return [segment(points.slice(0, 1500)), segment(points.slice(1500))];
+  };
+
+  test('gives the same track as calculating everything at the end', () => {
+    for (const sport of ['walk', 'ride'] as const) {
+      for (const seed of [1, 2, 3]) {
+        const segments = messy(seed);
+        const tracker = createTracker(sport);
+        for (const { points } of segments) {
+          for (const point of points) tracker.add(point);
+          tracker.pause();
+        }
+        expect(tracker.getTrack()).toEqual(computeTrack(segments, sport));
+      }
+    }
+  });
+
+  test('has the unfinished line in it, and does not change a track that was handed out', () => {
+    const tracker = createTracker('walk');
+    for (const point of walk(0, 11)) tracker.add(point);
+    const early = tracker.getTrack();
+    const lengthThen = early.lines[0].length;
+    for (const point of walk(33, 11, 46.2)) tracker.add(point);
+    expect(early.lines[0]).toHaveLength(lengthThen);
+    expect(tracker.getTrack().lines[0].length).toBeGreaterThan(lengthThen);
+  });
+
+  test('keeps the same lines while nothing is added to them, so the map is not drawn again', () => {
+    const tracker = createTracker('walk');
+    for (const point of walk(0, 11)) tracker.add(point);
+    const { lines } = tracker.getTrack();
+    tracker.add(at(31, 43));
+    expect(tracker.getTrack().lines).toBe(lines);
   });
 });

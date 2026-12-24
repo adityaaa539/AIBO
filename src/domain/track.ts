@@ -1,4 +1,5 @@
 import { MAX_SPEED_KMH, TRACK_RULES as rules } from './config';
+import type { Sport } from './sports';
 import type { GeoPoint, Place, Recording } from './types';
 
 export interface Track {
@@ -28,63 +29,85 @@ function inOrder(points: GeoPoint[]): GeoPoint[] {
   return sorted.filter((point, i) => i === 0 || point.time !== sorted[i - 1].time);
 }
 
-export function computeTrack({ sport, segments }: Recording): Track {
+/** Follows a recording point by point. Points must come in order of time. */
+export interface Tracker {
+  add(point: GeoPoint): void;
+  /** Nothing is measured from here to the next point. */
+  pause(): void;
+  getTrack(): Track;
+}
+
+export function createTracker(sport: Sport): Tracker {
   const maxSpeed = MAX_SPEED_KMH[sport] / 3.6;
-  const lines: GeoPoint[][] = [];
   let distanceMeters = 0;
+  const finished: GeoPoint[][] = [];
+  let line: GeoPoint[] = [];
+  /** Built when needed, and kept while no line changes. */
+  let shown: GeoPoint[][] | null = null;
+  /** The place distance is measured from. It only moves on real movement. */
+  let anchor: GeoPoint | null = null;
+  let lastGood: GeoPoint | null = null;
+  let lastRaw: GeoPoint | null = null;
+  let elsewhere: { point: GeoPoint; count: number } | null = null;
 
-  for (const segment of segments) {
-    let line: GeoPoint[] = [];
-    /** The place distance is measured from. It only moves on real movement. */
-    let anchor: GeoPoint | null = null;
-    let lastGood: GeoPoint | null = null;
-    let lastRaw: GeoPoint | null = null;
-    let elsewhere: { point: GeoPoint; count: number } | null = null;
+  const restartAt = (point: GeoPoint | null) => {
+    if (line.length > 1) finished.push(line);
+    line = point ? [point] : [];
+    anchor = lastGood = point;
+    elsewhere = null;
+  };
 
-    const restartAt = (point: GeoPoint | null) => {
-      if (line.length > 1) lines.push(line);
-      line = point ? [point] : [];
-      anchor = lastGood = point;
-      elsewhere = null;
-    };
-
-    for (const point of inOrder(segment.points)) {
+  return {
+    add(point) {
       if (lastRaw && point.time - lastRaw.time > rules.maxGapMs) restartAt(null);
       lastRaw = point;
 
-      if (point.accuracy === null || point.accuracy > rules.maxAccuracyMeters) continue;
-      // TypeScript cannot see that restartAt changes these.
-      const from = anchor as GeoPoint | null;
-      const previous = lastGood as GeoPoint | null;
-      if (!from || !previous) {
-        restartAt(point);
-        continue;
-      }
+      if (point.accuracy === null || point.accuracy > rules.maxAccuracyMeters) return;
+      if (!anchor || !lastGood) return restartAt(point);
 
-      if (speedBetween(previous, point) > maxSpeed) {
-        const other = elsewhere as { point: GeoPoint; count: number } | null;
-        const agrees = other !== null && speedBetween(other.point, point) <= maxSpeed;
-        const count = agrees ? other.count + 1 : 1;
+      if (speedBetween(lastGood, point) > maxSpeed) {
+        const agrees = elsewhere !== null && speedBetween(elsewhere.point, point) <= maxSpeed;
+        const count = agrees && elsewhere ? elsewhere.count + 1 : 1;
         elsewhere = { point, count };
         if (count >= rules.pointsToAcceptNewPlace) restartAt(point);
-        continue;
+        return;
       }
       elsewhere = null;
       lastGood = point;
 
-      const moved = metersBetween(from, point);
-      const resting = point.time - from.time > rules.restingAfterMs;
+      const moved = metersBetween(anchor, point);
+      const resting = point.time - anchor.time > rules.restingAfterMs;
       const needed =
         Math.max(rules.minMoveMeters, point.accuracy) * (resting ? rules.restingMoveFactor : 1);
-      if (moved < needed) continue;
-      if (speedBetween(from, point) >= rules.minSpeedMetersPerSecond) {
+      if (moved < needed) return;
+      if (speedBetween(anchor, point) >= rules.minSpeedMetersPerSecond) {
         distanceMeters += moved;
         line.push(point);
+        shown = null;
       }
       anchor = point;
-    }
-    restartAt(null);
-  }
+    },
 
-  return { distanceMeters, lines };
+    pause() {
+      restartAt(null);
+      lastRaw = null;
+    },
+
+    getTrack() {
+      shown ??= line.length > 1 ? [...finished, [...line]] : [...finished];
+      return { distanceMeters, lines: shown };
+    },
+  };
 }
+
+/** A tracker that has seen the whole recording and can go on from there. */
+export function trackRecording({ sport, segments }: Recording): Tracker {
+  const tracker = createTracker(sport);
+  segments.forEach(({ points }, i) => {
+    if (i > 0) tracker.pause();
+    inOrder(points).forEach(tracker.add);
+  });
+  return tracker;
+}
+
+export const computeTrack = (recording: Recording): Track => trackRecording(recording).getTrack();

@@ -6,7 +6,7 @@ import type { LiveStepsAccess } from '../liveSteps';
 import { createStepMeter } from '../stepMeter';
 
 const setup = (access: LiveStepsAccess = 'granted') => {
-  let state: SessionState = { phase: 'loading', walk: null };
+  let state: SessionState = { phase: 'loading', walk: null, track: null };
   const sessionListeners = new Set<() => void>();
   const watchers = new Set<(reading: number) => void>();
   const sensor = {
@@ -27,7 +27,7 @@ const setup = (access: LiveStepsAccess = 'granted') => {
     sensor,
   });
   const go = async (phase: SessionPhase, id?: number, sport: Sport = 'walk') => {
-    state = { phase, walk: id === undefined ? null : ({ id, sport } as Walk) };
+    state = { phase, walk: id === undefined ? null : ({ id, sport } as Walk), track: null };
     sessionListeners.forEach((listener) => listener());
     await new Promise(process.nextTick);
   };

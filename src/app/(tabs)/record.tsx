@@ -4,8 +4,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import { activeDurationMs, describePace, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import { isOnFoot, SPORT_NAMES, SPORTS, type Sport } from '@/domain/sports';
-import { computeTrack } from '@/domain/track';
-import type { Recording } from '@/domain/types';
+import type { Track } from '@/domain/track';
 import { MapView } from '@/map/MapView';
 import type { RecorderProblem } from '@/recording/types';
 import { Body, Button, Card, Chip, Row, Stat } from '@/ui/components';
@@ -15,13 +14,13 @@ import { useServices } from '@/ui/ServicesProvider';
 import { StepMeter } from '@/ui/StepMeter';
 import { radius, space, useTheme } from '@/ui/theme';
 
-const NOTHING: Recording = { sport: 'walk', segments: [] };
+const NO_TRACK: Track = { distanceMeters: 0, lines: [] };
 
 export default function RecordScreen() {
   const { session, recorder, chosenLoop, repository, account } = useServices();
   const theme = useTheme();
   const loop = useChosenLoop();
-  const { phase, walk } = useSession();
+  const { phase, walk, track } = useSession();
   const [locationAllowed, setLocationAllowed] = useState(false);
   const [busy, setBusy] = useState(false);
   const now = useNow(phase === 'recording');
@@ -41,9 +40,8 @@ export default function RecordScreen() {
   const sport = walk?.sport ?? chosen ?? 'walk';
 
   const loopLines = useMemo(() => (loop ? [loop.line] : undefined), [loop]);
-  const recorded = walk ?? NOTHING;
-  const { segments } = recorded;
-  const { distanceMeters, lines } = useMemo(() => computeTrack(recorded), [recorded]);
+  const segments = walk?.segments ?? [];
+  const { distanceMeters, lines } = track ?? NO_TRACK;
   const lastSegment = segments.at(-1);
   // While interrupted, time stops at the last point that was recorded.
   const until =
