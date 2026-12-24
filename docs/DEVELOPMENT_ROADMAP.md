@@ -27,6 +27,8 @@ recording for long activities (T5), filter tuned with real walks (T15), simulati
 
 ## Phase 3: Core product
 
+Plan, waiting for approval: [PLAN-PHASE-3.md](PLAN-PHASE-3.md).
+
 Names and notes, splits, charts, elevation profile, photos, full profile, optional backup, sending when back online.
 
 ## Phase 4: Social

@@ -165,7 +165,7 @@ too, but they were only tested in the test database.
 
 **Phase 1 of [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md), "Foundation", is complete** (0.6.0 and 0.7.0). Email sign-up was left out: the owner chose Google only for now.
 **Phase 2, "Activity engine", is built** (0.8.0) except tuning the filter, which needs outdoor recordings. Next is phase 3,
-"Core product", after a plan and the owner's approval.
+"Core product", once the owner approves the [plan](docs/PLAN-PHASE-3.md).
 
 Planning: [requirements](docs/PRODUCT_REQUIREMENTS.md) · [architecture](docs/SYSTEM_ARCHITECTURE.md) ·
 [database](docs/DATABASE_SCHEMA.md) · [API](docs/API_SPECIFICATION.md) ·
