@@ -79,6 +79,7 @@ const phone = {
   takeStep: (_reading: number) => {},
   files: [] as { name: string; text: string }[],
   isFull: false,
+  picked: null as string | null,
 };
 const TOKEN: GoogleResult = { kind: 'token', idToken: 'token', nonce: 'nonce' };
 /** The account server and the Google window. */
@@ -129,7 +130,7 @@ const walkPoints = () => Array.from({ length: 25 }, (_, i) => at(i * 3, (i * 100
 
 beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  Object.assign(phone, { problem: null, switchedOn: true, files: [], isFull: false, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
+  Object.assign(phone, { problem: null, switchedOn: true, files: [], isFull: false, picked: null, access: 'granted', steps: 0, sources: [], liveAccess: 'granted' });
   Object.assign(online, { reachable: true, userId: null, profile: null, google: TOKEN, friends: [], blocked: [], walks: [], week: [] });
   clock = 0;
   const repository = await openWalkRepository(openTestDatabase());
@@ -163,12 +164,13 @@ beforeEach(async () => {
     suggester: { suggest },
     chosenLoop: createChosenLoop(),
     files: {
-      share: async (name, write) => {
+      share: async ({ name }, write) => {
         if (phone.isFull) throw new Error('disk is full');
         let text = '';
         await write(async (part) => void (text += part));
         phone.files.push({ name, text });
       },
+      open: async () => phone.picked,
       clear: async () => void (phone.files = []),
     },
     friends: {
@@ -617,6 +619,84 @@ describe('export', () => {
     await press('Delete all activities');
     await confirmAlert();
     expect(phone.files).toEqual([]);
+  });
+});
+
+describe('backup', () => {
+  const alertTitle = () => jest.mocked(Alert.alert).mock.lastCall?.[0];
+  const alertText = () => jest.mocked(Alert.alert).mock.lastCall?.[1];
+  const startAgain = async () => {
+    mockServices = { ...mockServices, repository: await openWalkRepository(openTestDatabase()) };
+  };
+
+  test('is saved after saying what is in it, and restored in an empty app', async () => {
+    await saveWalk();
+    await saveLongWalk();
+    await open('/settings');
+    expect(await screen.findByText(/2 activities are in no backup yet/)).toBeOnTheScreen();
+    await press('Save backup');
+    expect(phone.files).toEqual([]);
+    expect(alertText()).toMatch(/where you live.*not encrypted.*never send it/s);
+    await confirmAlert('Continue');
+    expect(phone.files.map(({ name }) => name)).toEqual([expect.stringMatching(/^aibo-backup-.*\.aibo$/)]);
+    // The phone does not tell the app whether the file was kept.
+    expect(alertTitle()).toBe('Did you save the file?');
+    expect(screen.getByText(/2 activities are in no backup yet/)).toBeOnTheScreen();
+    await confirmAlert('Yes');
+    expect(await screen.findByText(/All your activities are in a backup/)).toBeOnTheScreen();
+
+    phone.picked = phone.files[0].text;
+    await startAgain();
+    await open('/settings');
+    await press('Restore backup');
+    await waitFor(() => expect(alertTitle()).toBe('Backup restored'));
+    expect(alertText()).toBe('2 activities were added.');
+    expect(await mockServices.repository.listFinished()).toHaveLength(2);
+    await press('Restore backup');
+    await waitFor(() => expect(alertText()).toBe('Nothing was added. All 2 activities were already here.'));
+  });
+
+  test('explains a file that cannot be used, and nothing happens without a file', async () => {
+    await open('/settings');
+    await press('Restore backup');
+    expect(Alert.alert).not.toHaveBeenCalled();
+    phone.picked = '<gpx/>';
+    await press('Restore backup');
+    await waitFor(() => expect(alertTitle()).toBe('Not restored'));
+    expect(alertText()).toMatch(/not an AIBO backup/);
+  });
+
+  test('says when there is nothing to save, and when it did not work', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await open('/settings');
+    await press('Save backup');
+    await confirmAlert('Continue');
+    expect(alertTitle()).toBe('Nothing to save');
+    await saveWalk();
+    phone.isFull = true;
+    await press('Save backup');
+    await confirmAlert('Continue');
+    expect(alertTitle()).toBe('Not saved');
+  });
+
+  test('is not possible while recording', async () => {
+    await mockServices.session.start('walk');
+    await open('/settings');
+    expect(await screen.findByRole('button', { name: 'Restore backup' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save backup' })).toBeDisabled();
+  });
+
+  test('the You tab reminds only when something is in no backup for two weeks', async () => {
+    await mockServices.repository.markBackedUp([await saveWalk()]);
+    await saveLongWalk(Date.now() - 3_600_000 * 24);
+    await open('/you');
+    await screen.findByText('This week');
+    expect(screen.queryByRole('button', { name: 'Back up now' })).toBeNull();
+    await saveWalk('run'); // In 1970.
+    await open('/you');
+    expect(await screen.findByText(/2 activities are in no backup/)).toBeOnTheScreen();
+    await press('Back up now');
+    expect(screen).toHavePathname('/settings');
   });
 });
 

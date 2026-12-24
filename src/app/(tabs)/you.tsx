@@ -5,7 +5,9 @@ import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { listSports, SPORT_NAMES, SPORTS, type Sport } from '@/domain/sports';
 import { formatDistance, formatDuration } from '@/domain/metrics';
 import { weeklyTotals } from '@/domain/weeks';
-import type { WalkSummary } from '@/storage/types';
+import { isBackupDue } from '@/backup/backup';
+import type { BackupState, WalkSummary } from '@/storage/types';
+import { describeMissing } from '@/ui/BackupCard';
 import { ActivityItem } from '@/ui/ActivityItem';
 import { Avatar, Body, Button, Card, Chip, LoadProblem, Row, Stat, Switcher } from '@/ui/components';
 import { formatShortDay } from '@/ui/dates';
@@ -24,10 +26,12 @@ export default function YouScreen() {
   const [view, setView] = useState<(typeof VIEWS)[number]>('Progress');
   const [walks, setWalks] = useState<WalkSummary[] | null>(null);
   const [now, setNow] = useState(Date.now);
+  const [backup, setBackup] = useState<BackupState | null>(null);
 
   useOnShow(account.refresh);
   const { failed, retry } = useLoadOnShow(async () => {
     setWalks(await repository.listFinished());
+    setBackup(await repository.getBackupState());
     setNow(Date.now());
   });
 
@@ -57,6 +61,14 @@ export default function YouScreen() {
         </View>
       ) : !walks ? null : view === 'Progress' ? (
         <ScrollView contentContainerStyle={styles.content}>
+          {backup && isBackupDue(backup, now) && (
+            <Card>
+              <Body>{`${describeMissing(backup.missing)} If this phone is lost, they are lost too.`}</Body>
+              <Row>
+                <Button label="Back up now" kind="plain" onPress={() => router.push('/settings')} />
+              </Row>
+            </Card>
+          )}
           <Progress walks={walks} now={now} />
         </ScrollView>
       ) : (

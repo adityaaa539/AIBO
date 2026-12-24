@@ -5,6 +5,7 @@ import { exportActivities } from '@/export/exportActivities';
 import type { StepAccess } from '@/steps/types';
 import type { AccountState } from '@/social/account';
 import { SocialError } from '@/social/types';
+import { BackupCard } from '@/ui/BackupCard';
 import { Body, Button, Card, Row } from '@/ui/components';
 import { deleteWithShared } from '@/ui/deleteShared';
 import { useAccount, useOnShow, useSession } from '@/ui/hooks';
@@ -48,7 +49,7 @@ export default function SettingsScreen() {
   const deleteAll = () =>
     confirmDelete(
       'Delete all activities?',
-      `All routes, times and steps will be deleted from this phone. ${SHARED_NOTES[accountState.kind]} This cannot be undone.`,
+      `All routes, times and steps will be deleted from this phone. Files you saved elsewhere stay. ${SHARED_NOTES[accountState.kind]} This cannot be undone.`,
       () =>
         deleteWithShared(unshareAll, async () => {
           await files.clear();
@@ -116,10 +117,11 @@ export default function SettingsScreen() {
         </Card>
       )}
 
-      <Card title="Your data">
+      <BackupCard />
+
+      <Card title="Other apps">
         <Body>
-          Your activities are only on this phone and are not backed up. Export them to keep a copy.
-          Other fitness apps can open the file, but AIBO cannot read it back in yet.
+          Other fitness apps can open a GPX file with your activities. AIBO needs the backup file instead.
         </Body>
         <Row>
           <Button
@@ -134,7 +136,7 @@ export default function SettingsScreen() {
 
       <Card title="Privacy">
         <Body>
-          Your activities and steps stay on this phone, unless you share or export them. To draw the map, the app
+          Your activities and steps stay on this phone, unless you share, export or back them up. To draw the map, the app
           asks OpenFreeMap for the area you are looking at. When you search for loops, your start
           point is sent, rounded to about 100 m. With an account, friends see
           only what you share, without start and end, and your weekly distance on foot if you join.

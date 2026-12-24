@@ -17,6 +17,18 @@ export interface Walk extends Recording, Description {
   shareId: string | null;
 }
 
+/** A finished activity as it is in a backup, without what only counts inside one phone. */
+export type ActivityCopy = Omit<Walk, 'id' | 'status' | 'endedAt'> & { endedAt: number };
+
+export interface BackupState {
+  /** All finished activities. */
+  total: number;
+  /** Finished activities that are in no backup, or changed since. */
+  missing: number;
+  /** The earliest time of these. */
+  since: number | null;
+}
+
 export interface WalkSummary {
   id: number;
   name: string | null;
@@ -43,6 +55,10 @@ export interface WalkRepository {
   /** Circles around starts and ends that others must not see. They never leave the phone. */
   listHiddenPlaces(): Promise<HiddenPlace[]>;
   addHiddenPlaces(places: HiddenPlace[]): Promise<void>;
+  /** Adds the activities and places that are not here yet, all or nothing. Never changes what is here. */
+  restore(backup: { activities: Iterable<ActivityCopy>; hiddenPlaces: HiddenPlace[] }): Promise<{ added: number; known: number }>;
+  markBackedUp(walkIds: number[]): Promise<void>;
+  getBackupState(): Promise<BackupState>;
   delete(walkId: number): Promise<void>;
   /** Also forgets the hidden places. */
   deleteAll(): Promise<void>;

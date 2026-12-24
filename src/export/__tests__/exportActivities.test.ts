@@ -16,13 +16,12 @@ async function setup() {
     return id;
   };
   const files: { name: string; text: string }[] = [];
-  const sharer: FileSharer = {
-    async share(name, write) {
+  const sharer: Pick<FileSharer, 'share'> = {
+    async share({ name }, write) {
       let text = '';
       await write(async (part) => void (text += part));
       files.push({ name, text });
     },
-    clear: async () => {},
   };
   return { repository, save, files, sharer };
 }

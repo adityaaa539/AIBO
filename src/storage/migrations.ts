@@ -71,6 +71,10 @@ export const MIGRATIONS: Migration[] = [
   `
   ALTER TABLE walks ADD COLUMN name TEXT;
   ALTER TABLE walks ADD COLUMN notes TEXT;
+
+  -- When something first changed that is in no backup yet. Empty once everything is in one.
+  ALTER TABLE walks ADD COLUMN unsaved_since INTEGER;
+  UPDATE walks SET unsaved_since = coalesce(ended_at, started_at);
   `,
 ];
 

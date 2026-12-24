@@ -1,11 +1,12 @@
 import { TRACK_RULES_VERSION } from '@/domain/config';
 import type { Sport } from '@/domain/sports';
 import { computeTrack } from '@/domain/track';
+import type { HiddenPlace } from '@/domain/hideEnds';
 import type { GeoPoint, Segment } from '@/domain/types';
 import type { StepReading } from '@/steps/types';
 
 import { inTransaction, migrate } from './migrations';
-import type { SqlDatabase, SqlValue, Walk, WalkRepository, WalkStatus } from './types';
+import type { BackupState, SqlDatabase, SqlValue, Walk, WalkRepository, WalkStatus } from './types';
 
 interface WalkRow {
   id: number;
@@ -27,6 +28,9 @@ interface SegmentRow {
   started_at: number;
   ended_at: number | null;
 }
+
+/** The activity changed, so it is in no backup until the next one. */
+const CHANGED = "unsaved_since = coalesce(unsaved_since, CAST(strftime('%s', 'now') AS INTEGER) * 1000)";
 
 /** SQLite limits how many values one statement may carry. */
 const POINTS_PER_INSERT = 100;
@@ -93,6 +97,48 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
 
   const openSegment = (walkId: number, at: number) =>
     db.runAsync('INSERT INTO segments (walk_id, started_at) VALUES (?, ?)', [walkId, at]);
+  const insertPoints = async (rows: SqlValue[][]) => {
+    for (let i = 0; i < rows.length; i += POINTS_PER_INSERT) {
+      const batch = rows.slice(i, i + POINTS_PER_INSERT);
+      await db.runAsync(
+        `INSERT OR IGNORE INTO points
+           (segment_id, time, latitude, longitude, accuracy, altitude, altitude_accuracy, speed)
+         VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
+        batch.flat(),
+      );
+    }
+  };
+  const toPointRow = (segmentId: number, point: GeoPoint): SqlValue[] => [
+    segmentId,
+    point.time,
+    point.latitude,
+    point.longitude,
+    point.accuracy,
+    point.altitude,
+    point.altitudeAccuracy,
+    point.speed,
+  ];
+  const insertHiddenPlaces = async (places: HiddenPlace[]) => {
+    for (const { place, center } of places) {
+      await db.runAsync(
+        `INSERT INTO hidden_places (latitude, longitude, center_latitude, center_longitude)
+         VALUES (?, ?, ?, ?)`,
+        [place.latitude, place.longitude, center.latitude, center.longitude],
+      );
+    }
+  };
+  const readHiddenPlaces = async (): Promise<HiddenPlace[]> => {
+    const rows = await db.getAllAsync<{
+      latitude: number;
+      longitude: number;
+      center_latitude: number;
+      center_longitude: number;
+    }>('SELECT * FROM hidden_places ORDER BY id', []);
+    return rows.map((row) => ({
+      place: { latitude: row.latitude, longitude: row.longitude },
+      center: { latitude: row.center_latitude, longitude: row.center_longitude },
+    }));
+  };
   const closeSegment = (walkId: number, at: number) =>
     db.runAsync(
       'UPDATE segments SET ended_at = max(started_at, ?) WHERE walk_id = ? AND ended_at IS NULL',
@@ -131,6 +177,7 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
            WHERE id = ?`,
           [walkId],
         );
+        await db.runAsync('UPDATE walks SET unsaved_since = ended_at WHERE id = ?', [walkId]);
       }),
 
     addPoints: (walkId, points) =>
@@ -142,27 +189,10 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
             (s) => point.time >= s.started_at && point.time <= (s.ended_at ?? Infinity),
           );
           if (owner) {
-            rows.push([
-              owner.id,
-              point.time,
-              point.latitude,
-              point.longitude,
-              point.accuracy,
-              point.altitude,
-              point.altitudeAccuracy,
-              point.speed,
-            ]);
+            rows.push(toPointRow(owner.id, point));
           }
         }
-        for (let i = 0; i < rows.length; i += POINTS_PER_INSERT) {
-          const batch = rows.slice(i, i + POINTS_PER_INSERT);
-          await db.runAsync(
-            `INSERT OR IGNORE INTO points 
-               (segment_id, time, latitude, longitude, accuracy, altitude, altitude_accuracy, speed)
-             VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
-            batch.flat(),
-          );
-        }
+        await insertPoints(rows);
         // The saved distance no longer matches the points.
         await db.runAsync('UPDATE walks SET distance_m = NULL WHERE id = ?', [walkId]);
       }),
@@ -214,13 +244,13 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
     },
 
     describe: async (walkId, { name, notes }) => {
-      await write(() => db.runAsync('UPDATE walks SET name = ?, notes = ? WHERE id = ?', [name, notes, walkId]));
+      await write(() => db.runAsync(`UPDATE walks SET name = ?, notes = ?, ${CHANGED} WHERE id = ?`, [name, notes, walkId]));
     },
 
     saveSteps: async (walkId, { count, sources, readAt }: StepReading) => {
       await write(() =>
         db.runAsync(
-          'UPDATE walks SET steps = ?, steps_sources = ?, steps_read_at = ? WHERE id = ?',
+          `UPDATE walks SET steps = ?, steps_sources = ?, steps_read_at = ?, ${CHANGED} WHERE id = ?`,
           [count, JSON.stringify(sources), readAt, walkId],
         ),
       );
@@ -235,33 +265,68 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
         if (!row) throw new Error('This walk no longer exists.');
         if (row.share_id) return row.share_id;
         const id = row.hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
-        await db.runAsync('UPDATE walks SET share_id = ? WHERE id = ?', [id, walkId]);
+        await db.runAsync(`UPDATE walks SET share_id = ?, ${CHANGED} WHERE id = ?`, [id, walkId]);
         return id;
       }),
 
-    listHiddenPlaces: async () => {
-      const rows = await db.getAllAsync<{
-        latitude: number;
-        longitude: number;
-        center_latitude: number;
-        center_longitude: number;
-      }>('SELECT * FROM hidden_places ORDER BY id', []);
-      return rows.map((row) => ({
-        place: { latitude: row.latitude, longitude: row.longitude },
-        center: { latitude: row.center_latitude, longitude: row.center_longitude },
-      }));
-    },
+    listHiddenPlaces: readHiddenPlaces,
 
-    addHiddenPlaces: (places) =>
+    addHiddenPlaces: (places) => write(() => insertHiddenPlaces(places)),
+
+    restore: ({ activities, hiddenPlaces }) =>
       write(async () => {
-        for (const { place, center } of places) {
-          await db.runAsync(
-            `INSERT INTO hidden_places (latitude, longitude, center_latitude, center_longitude)
-             VALUES (?, ?, ?, ?)`,
-            [place.latitude, place.longitude, center.latitude, center.longitude],
+        const rows = await db.getAllAsync<{ started_at: number }>('SELECT started_at FROM walks', []);
+        const here = new Set(rows.map((row) => row.started_at));
+        let [added, known] = [0, 0];
+        for (const { name, notes, sport, startedAt, endedAt, steps, shareId, segments } of activities) {
+          if (here.has(startedAt)) {
+            known++;
+            continue;
+          }
+          here.add(startedAt);
+          added++;
+          const { lastInsertRowId } = await db.runAsync(
+            `INSERT INTO walks (status, name, notes, sport, started_at, ended_at, steps, steps_sources, steps_read_at, share_id)
+             VALUES ('finished', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              name,
+              notes,
+              sport,
+              startedAt,
+              endedAt,
+              steps && steps.count,
+              steps && JSON.stringify(steps.sources),
+              steps && steps.readAt,
+              shareId,
+            ],
           );
+          for (const segment of segments) {
+            const { lastInsertRowId: segmentId } = await db.runAsync(
+              'INSERT INTO segments (walk_id, started_at, ended_at) VALUES (?, ?, ?)',
+              [lastInsertRowId, segment.startedAt, segment.endedAt],
+            );
+            await insertPoints(segment.points.map((point) => toPointRow(segmentId, point)));
+          }
         }
+        // The old circles must come back. New ones next to them would help others to find the place.
+        const keys = new Set((await readHiddenPlaces()).map((place) => JSON.stringify(place)));
+        await insertHiddenPlaces(hiddenPlaces.filter((place) => !keys.has(JSON.stringify(place))));
+        return { added, known };
       }),
+
+    markBackedUp: (walkIds) =>
+      write(async () => {
+        for (const id of walkIds) await db.runAsync('UPDATE walks SET unsaved_since = NULL WHERE id = ?', [id]);
+      }),
+
+    getBackupState: async () => {
+      const state = await db.getFirstAsync<BackupState>(
+        `SELECT count(*) AS total, count(unsaved_since) AS missing, min(unsaved_since) AS since
+         FROM walks WHERE status = 'finished'`,
+        [],
+      );
+      return state ?? { total: 0, missing: 0, since: null };
+    },
 
     delete: async (walkId) => {
       await write(() => db.runAsync('DELETE FROM walks WHERE id = ?', [walkId]));

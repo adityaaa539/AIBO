@@ -6,7 +6,7 @@ import type { FileSharer } from './types';
 
 interface Dependencies {
   repository: WalkRepository;
-  sharer: FileSharer;
+  sharer: Pick<FileSharer, 'share'>;
 }
 
 /** Makes one GPX file and lets the person choose where it goes. Returns how many activities are in it. */
@@ -20,7 +20,12 @@ export async function exportActivities(
   if (wanted.length === 0) return 0;
 
   const [name, day] = which === 'all' ? ['all', now] : [wanted[0].sport, wanted[0].startedAt];
-  await sharer.share(`aibo-${name}-${localDate(day)}.gpx`, async (add) => {
+  const file = {
+    name: `aibo-${name}-${localDate(day)}.gpx`,
+    mimeType: 'application/gpx+xml',
+    title: 'Export GPX file',
+  };
+  await sharer.share(file, async (add) => {
     await add(GPX_START);
     for (const { id } of wanted) {
       const activity = await repository.get(id);
