@@ -1,15 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { GpsStatus } from '@/domain/gps';
+
 import { Body } from './components';
-import { useGps } from './hooks';
 import { GPS_NOTES } from './messages';
 import { type, useTheme } from './theme';
 
 /** Whether the route is being recorded well, and what to do if not. */
-export function GpsMeter() {
+export function GpsMeter({ status }: { status: GpsStatus }) {
   const theme = useTheme();
-  const status = useGps();
-  if (!status) return null;
   const { title, note } = GPS_NOTES[status];
   const color = { good: theme.good, weak: theme.warning, searching: theme.warning, 'switched-off': theme.danger };
   return (

@@ -1,5 +1,5 @@
 import type { Sport } from '../sports';
-import { computeTrack as compute, createTracker } from '../track';
+import { computeTrack as compute, createTracker, currentPace } from '../track';
 import type { GeoPoint, Segment } from '../types';
 import { at, driftingError, gaussian } from './helpers';
 
@@ -17,7 +17,7 @@ const walk = (fromSecond: number, count: number, startNorth = 0) =>
 
 describe('computeTrack', () => {
   test('a walk without points has no distance and no line', () => {
-    expect(computeTrack([segment([])])).toEqual({ distanceMeters: 0, lines: [] });
+    expect(computeTrack([segment([])])).toMatchObject({ distanceMeters: 0, lines: [], climbMeters: null });
   });
 
   test('measures a straight walk', () => {
@@ -139,6 +139,37 @@ describe('each sport has its own speed limit', () => {
   });
 });
 
+describe('current pace', () => {
+  const paceAfter = (points: GeoPoint[], sport: Sport = 'walk') => currentPace(computeTrack([segment(points)], sport));
+
+  test('follows a change of speed within half a minute', () => {
+    const slow = atKmh(5, 101);
+    const north = (300 * 5) / 3.6;
+    const fast = Array.from({ length: 11 }, (_, i) => at(303 + i * 3, north + (i + 1) * 3 * 3));
+    expect(paceAfter(slow)).toBeCloseTo(720, -2);
+    expect(paceAfter([...slow, ...fast]) ?? 0).toBeCloseTo(333, -2);
+  });
+
+  test('is right for a ride', () => {
+    expect(3600 / paceAfter(atKmh(30), 'ride')!).toBeCloseTo(30, 0);
+  });
+
+  test('is unknown at the start, when standing and just after a silence', () => {
+    expect(paceAfter(atKmh(5, 3))).toBeNull();
+    expect(paceAfter([...atKmh(5, 41), ...Array.from({ length: 20 }, (_, i) => at(123 + i * 3, 167))])).toBeNull();
+    expect(paceAfter([...atKmh(5, 41), at(300, 420), at(303, 424)])).toBeNull();
+  });
+
+  test('stays near the truth with GPS noise', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const north = driftingError(seed, 3);
+      const points = atKmh(5, 101).map((point, i) => ({ ...point, ...at(i * 3, i * 4.2 + north(), 0, 6) }));
+      expect(3600 / paceAfter(points)!).toBeGreaterThan(4);
+      expect(3600 / paceAfter(points)!).toBeLessThan(6);
+    }
+  });
+});
+
 describe('adding points one at a time', () => {
   /** Two hours with noise, jumps, bad readings, a silence and a pause. */
   const messy = (seed: number): Segment[] => {
@@ -156,10 +187,9 @@ describe('adding points one at a time', () => {
       for (const seed of [1, 2, 3]) {
         const segments = messy(seed);
         const tracker = createTracker(sport);
-        for (const { points } of segments) {
-          for (const point of points) tracker.add(point);
-          tracker.pause();
-        }
+        segments[0].points.forEach(tracker.add);
+        tracker.pause();
+        segments[1].points.forEach(tracker.add);
         expect(tracker.getTrack()).toEqual(computeTrack(segments, sport));
       }
     }

@@ -11,6 +11,9 @@ export function at(seconds: number, north: number, east = 0, accuracy: number | 
     longitude:
       ORIGIN.longitude + east / (METERS_PER_DEGREE * Math.cos((ORIGIN.latitude * Math.PI) / 180)),
     accuracy,
+    altitude: null,
+    altitudeAccuracy: null,
+    speed: null,
   };
 }
 

@@ -266,6 +266,22 @@ test('the step meter explains missing steps', async () => {
   expect(screen.queryByLabelText(/^\d+ steps/)).toBeNull();
 });
 
+test('shows the climb while recording and afterwards', async () => {
+  await open();
+  await press('Hiking');
+  await press('Start');
+  await screen.findByRole('button', { name: 'Pause' });
+  expect(screen.getByLabelText('Climb, about: –')).toBeOnTheScreen();
+  // 20 minutes, 5 m up in each.
+  const uphill = Array.from({ length: 401 }, (_, i) => ({ ...at(i * 3, i * 3), altitude: i / 4, altitudeAccuracy: 3 }));
+  await act(() => mockServices.session.receive(uphill));
+  expect(screen.getByLabelText('Climb, about: 100 m')).toBeOnTheScreen();
+  clock = 1_200_000;
+  await press('Stop');
+  expect(await screen.findByRole('button', { name: 'Delete hike' })).toBeOnTheScreen();
+  expect(screen.getByLabelText('Climb, about: 100 m')).toBeOnTheScreen();
+});
+
 describe('GPS while recording', () => {
   const receive = (accuracy: number) =>
     act(() => mockServices.session.receive(walkPoints().map((point) => ({ ...point, accuracy }))));
@@ -317,12 +333,13 @@ describe('sports', () => {
     await screen.findByRole('button', { name: 'Pause' });
     // 100 m in 12 s.
     await act(() => mockServices.session.receive(walkPoints().map((point) => ({ ...point, time: point.time / 6 }))));
-    expect(screen.getByLabelText(/^Speed: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Speed now: 30.0 km/h')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Average speed: /)).toBeOnTheScreen();
     expect(screen.queryByText(/steps/)).toBeNull();
     clock = 12_000;
     await press('Stop');
     expect(await screen.findByRole('button', { name: 'Delete ride' })).toBeOnTheScreen();
-    expect(screen.getByLabelText('Speed: 30.0 km/h')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Average speed: 30.0 km/h')).toBeOnTheScreen();
     expect(screen.queryByLabelText(/^Steps/)).toBeNull();
     expect((await mockServices.repository.get(1))?.steps).toBeNull();
   });

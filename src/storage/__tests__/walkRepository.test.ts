@@ -49,6 +49,10 @@ test('keeps altitude and speed for later, and unknown ones as unknown', async ()
     { altitude: 216.5, altitude_accuracy: 3, speed: 1.4 },
     { altitude: null, altitude_accuracy: null, speed: null },
   ]);
+  expect((await repo.get(id))?.segments[0].points).toMatchObject([
+    { altitude: 216.5, altitudeAccuracy: 3, speed: 1.4 },
+    { altitude: null, altitudeAccuracy: null, speed: null },
+  ]);
 });
 
 test('a phone with walks from version 0.5 keeps them', async () => {
@@ -62,7 +66,7 @@ test('a phone with walks from version 0.5 keeps them', async () => {
   const repo = await openWalkRepository(db);
   expect(await repo.get(1)).toMatchObject({
     shareId: 'shared',
-    segments: [{ points: [{ time: 1000, latitude: 52, longitude: 13, accuracy: 5 }] }],
+    segments: [{ points: [{ time: 1000, latitude: 52, longitude: 13, accuracy: 5, altitude: null }] }],
   });
 });
 

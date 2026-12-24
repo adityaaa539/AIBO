@@ -33,6 +33,10 @@ export function formatPace(secondsPerKm: number | null): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')} /km`;
 }
 
+/** Rounded to 10 m, because it is not known better than that. */
+export const formatClimb = (meters: number | null) =>
+  meters === null ? '–' : `${Math.round(meters / 10) * 10} m`;
+
 /** Pace on foot, speed on a bicycle. */
 export const describePace = (sport: Sport, secondsPerKm: number | null) =>
   isOnFoot(sport)

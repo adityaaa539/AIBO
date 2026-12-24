@@ -1,4 +1,4 @@
-import { activeDurationMs, describePace, formatDistance, formatDuration, formatPace, paceSecondsPerKm } from '../metrics';
+import { activeDurationMs, describePace, formatClimb, formatDistance, formatDuration, formatPace, paceSecondsPerKm } from '../metrics';
 
 describe('active time', () => {
   test('leaves out pauses', () => {
@@ -44,6 +44,9 @@ describe('formatting', () => {
   });
   test.each([[0, '0:00'], [65_900, '1:05'], [3_725_000, '1:02:05']])('duration %d', (ms, text) => {
     expect(formatDuration(ms)).toBe(text);
+  });
+  test.each([[0, '0 m'], [97, '100 m'], [null, '–']])('climb %s, rounded to 10 m', (meters, text) => {
+    expect(formatClimb(meters)).toBe(text);
   });
   test.each([[600, '10:00 /km'], [359.7, '6:00 /km'], [null, '–']])('pace %s', (pace, text) => {
     expect(formatPace(pace)).toBe(text);

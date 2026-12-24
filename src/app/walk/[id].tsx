@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { activeDurationMs, describePace, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
+import { activeDurationMs, describePace, formatClimb, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import { isOnFoot } from '@/domain/sports';
 import { computeTrack } from '@/domain/track';
 import { MapView } from '@/map/MapView';
@@ -110,7 +110,10 @@ export default function WalkScreen() {
         </Row>
         <Row>
           <Stat label="Time" value={formatDuration(duration)} />
-          <Stat label={average.label} value={average.value} />
+          <Stat label={`Average ${average.label.toLowerCase()}`} value={average.value} />
+        </Row>
+        <Row>
+          <Stat label="Climb, about" value={formatClimb(track.climbMeters)} />
           {isOnFoot(sport) && <Stat label="Steps" value={stepText?.value ?? '–'} />}
         </Row>
         {stepText && <Body>{stepText.note}</Body>}

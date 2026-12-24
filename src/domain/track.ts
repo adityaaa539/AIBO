@@ -1,4 +1,5 @@
-import { MAX_SPEED_KMH, TRACK_RULES as rules } from './config';
+import { createClimbMeter } from './climb';
+import { MAX_SPEED_KMH, PACE_RULES, TRACK_RULES as rules } from './config';
 import type { Sport } from './sports';
 import type { GeoPoint, Place, Recording } from './types';
 
@@ -6,6 +7,10 @@ export interface Track {
   distanceMeters: number;
   /** Separate lines to draw. There is a break at every pause and gap. */
   lines: GeoPoint[][];
+  /** Null when it is unknown. */
+  climbMeters: number | null;
+  /** Distance over the last moments, for the current pace. */
+  recent: { time: number; meters: number }[];
 }
 
 const EARTH_RADIUS_METERS = 6_371_000;
@@ -40,6 +45,8 @@ export interface Tracker {
 export function createTracker(sport: Sport): Tracker {
   const maxSpeed = MAX_SPEED_KMH[sport] / 3.6;
   let distanceMeters = 0;
+  let recent: Track['recent'] = [];
+  const climb = createClimbMeter();
   const finished: GeoPoint[][] = [];
   let line: GeoPoint[] = [];
   /** Built when needed, and kept while no line changes. */
@@ -55,6 +62,17 @@ export function createTracker(sport: Sport): Tracker {
     line = point ? [point] : [];
     anchor = lastGood = point;
     elsewhere = null;
+    recent = [];
+    climb.pause();
+    if (point) follow(point);
+  };
+  /** Counts every accepted reading, also the ones that are too close to move the anchor. */
+  const follow = (point: GeoPoint) => {
+    const meters = distanceMeters + (anchor ? metersBetween(anchor, point) : 0);
+    recent = [...recent, { time: point.time, meters }].filter(
+      ({ time }) => point.time - time <= PACE_RULES.windowMs,
+    );
+    climb.add(point);
   };
 
   return {
@@ -79,13 +97,15 @@ export function createTracker(sport: Sport): Tracker {
       const resting = point.time - anchor.time > rules.restingAfterMs;
       const needed =
         Math.max(rules.minMoveMeters, point.accuracy) * (resting ? rules.restingMoveFactor : 1);
-      if (moved < needed) return;
-      if (speedBetween(anchor, point) >= rules.minSpeedMetersPerSecond) {
-        distanceMeters += moved;
-        line.push(point);
-        shown = null;
+      if (moved >= needed) {
+        if (speedBetween(anchor, point) >= rules.minSpeedMetersPerSecond) {
+          distanceMeters += moved;
+          line.push(point);
+          shown = null;
+        }
+        anchor = point;
       }
-      anchor = point;
+      follow(point);
     },
 
     pause() {
@@ -95,7 +115,7 @@ export function createTracker(sport: Sport): Tracker {
 
     getTrack() {
       shown ??= line.length > 1 ? [...finished, [...line]] : [...finished];
-      return { distanceMeters, lines: shown };
+      return { distanceMeters, lines: shown, climbMeters: climb.getMeters(), recent };
     },
   };
 }
@@ -111,3 +131,13 @@ export function trackRecording({ sport, segments }: Recording): Tracker {
 }
 
 export const computeTrack = (recording: Recording): Track => trackRecording(recording).getTrack();
+
+/** In seconds per kilometre. Null when standing, or with too few readings. */
+export function currentPace({ recent }: Track): number | null {
+  if (recent.length === 0) return null;
+  const [first, last] = [recent[0], recent[recent.length - 1]];
+  const seconds = (last.time - first.time) / 1000;
+  const meters = last.meters - first.meters;
+  if (seconds < PACE_RULES.minWindowMs / 1000 || meters < seconds * PACE_RULES.minSpeedMetersPerSecond) return null;
+  return (seconds / meters) * 1000;
+}

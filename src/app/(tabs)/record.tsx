@@ -2,20 +2,20 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
-import { activeDurationMs, describePace, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
+import { activeDurationMs, describePace, formatClimb, formatDistance, formatDuration, paceSecondsPerKm } from '@/domain/metrics';
 import { isOnFoot, SPORT_NAMES, SPORTS, type Sport } from '@/domain/sports';
-import type { Track } from '@/domain/track';
+import { currentPace, type Track } from '@/domain/track';
 import { MapView } from '@/map/MapView';
 import type { RecorderProblem } from '@/recording/types';
 import { Body, Button, Card, Chip, Row, Stat } from '@/ui/components';
-import { useChosenLoop, useNow, useOnShow, useSession } from '@/ui/hooks';
+import { useChosenLoop, useGps, useNow, useOnShow, useSession } from '@/ui/hooks';
 import { confirmDelete, showLocationProblem } from '@/ui/messages';
 import { useServices } from '@/ui/ServicesProvider';
 import { GpsMeter } from '@/ui/GpsMeter';
 import { StepMeter } from '@/ui/StepMeter';
 import { radius, space, useTheme } from '@/ui/theme';
 
-const NO_TRACK: Track = { distanceMeters: 0, lines: [] };
+const NO_TRACK: Track = { distanceMeters: 0, lines: [], climbMeters: null, recent: [] };
 
 export default function RecordScreen() {
   const { session, recorder, chosenLoop, repository, account } = useServices();
@@ -25,6 +25,7 @@ export default function RecordScreen() {
   const [locationAllowed, setLocationAllowed] = useState(false);
   const [busy, setBusy] = useState(false);
   const now = useNow(phase === 'recording');
+  const gps = useGps();
 
   const checkLocation = async () => setLocationAllowed(await recorder.isAllowed());
   useOnShow(checkLocation);
@@ -42,12 +43,14 @@ export default function RecordScreen() {
 
   const loopLines = useMemo(() => (loop ? [loop.line] : undefined), [loop]);
   const segments = walk?.segments ?? [];
-  const { distanceMeters, lines } = track ?? NO_TRACK;
+  const { distanceMeters, lines, climbMeters } = track ?? NO_TRACK;
   const lastSegment = segments.at(-1);
   // While interrupted, time stops at the last point that was recorded.
   const until =
     phase === 'interrupted' ? (lastSegment?.points.at(-1)?.time ?? lastSegment?.startedAt ?? 0) : now;
   const duration = activeDurationMs(segments, until);
+  // Without fresh and accurate readings, the last known pace would be a guess.
+  const current = describePace(sport, track && gps === 'good' ? currentPace(track) : null);
   const average = describePace(sport, paceSecondsPerKm(distanceMeters, duration));
 
   const run = async (action: () => Promise<unknown>) => {
@@ -110,7 +113,7 @@ export default function RecordScreen() {
             </Row>
           </View>
         )}
-        <GpsMeter />
+        {gps && <GpsMeter status={gps} />}
         {walk && (
           <>
             <Row>
@@ -118,7 +121,11 @@ export default function RecordScreen() {
             </Row>
             <Row>
               <Stat label={phase === 'paused' ? 'Time (paused)' : 'Time'} value={formatDuration(duration)} />
-              <Stat label={average.label} value={average.value} />
+              <Stat label={`${current.label} now`} value={current.value} />
+            </Row>
+            <Row>
+              <Stat label={`Average ${average.label.toLowerCase()}`} value={average.value} />
+              <Stat label="Climb, about" value={formatClimb(climbMeters)} />
             </Row>
           </>
         )}

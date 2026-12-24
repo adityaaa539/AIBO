@@ -34,3 +34,23 @@ export const MIN_DISTANCE_FOR_PACE_METERS = 50;
 
 /** Readings come every 3 seconds while the app is open. After this long without one, the signal is lost. */
 export const GPS_QUIET_MS = 15_000;
+
+export const CLIMB_RULES = {
+  averageOverMs: 60_000,
+  /** Heights less certain than this are ignored. */
+  maxErrorMeters: 10,
+  /** A smaller rise does not count. */
+  minRiseMeters: 10,
+  /** A rise must also be this many times the error that the phone reports. */
+  riseFactor: 4,
+  /** With fewer usable heights than this share, the climb is unknown. */
+  minUsableShare: 0.5,
+};
+
+export const PACE_RULES = {
+  /** The current pace comes from the readings of this time. */
+  windowMs: 30_000,
+  minWindowMs: 10_000,
+  /** Slower than this is standing. */
+  minSpeedMetersPerSecond: 0.5,
+};

@@ -12,11 +12,11 @@ export interface GeoPoint extends Place {
   /** Radius of uncertainty in metres, or null when the phone did not say. */
   accuracy: number | null;
   /** Metres above the WGS 84 ellipsoid. That can differ from the height above sea level by tens of metres. */
-  altitude?: number | null;
+  altitude: number | null;
   /** Vertical uncertainty in metres. */
-  altitudeAccuracy?: number | null;
+  altitudeAccuracy: number | null;
   /** Metres per second, measured by the phone. 0 can also mean that it did not know. */
-  speed?: number | null;
+  speed: number | null;
 }
 
 /** A stretch of an activity without a pause. `endedAt` is null while it is being recorded. */

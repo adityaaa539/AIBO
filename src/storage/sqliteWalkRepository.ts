@@ -57,7 +57,8 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
         startedAt: row.started_at,
         endedAt: row.ended_at,
         points: await db.getAllAsync<GeoPoint>(
-          'SELECT time, latitude, longitude, accuracy FROM points WHERE segment_id = ? ORDER BY time',
+          `SELECT time, latitude, longitude, accuracy, altitude, altitude_accuracy AS altitudeAccuracy, speed
+           FROM points WHERE segment_id = ? ORDER BY time`,
           [row.id],
         ),
       });
@@ -143,9 +144,9 @@ export async function openWalkRepository(db: SqlDatabase): Promise<WalkRepositor
               point.latitude,
               point.longitude,
               point.accuracy,
-              point.altitude ?? null,
-              point.altitudeAccuracy ?? null,
-              point.speed ?? null,
+              point.altitude,
+              point.altitudeAccuracy,
+              point.speed,
             ]);
           }
         }
